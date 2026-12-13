@@ -1,4 +1,4 @@
-import json, pathlib, io, concurrent.futures, urllib.request, sys
+import json, pathlib, io, concurrent.futures, urllib.request, sys, hashlib
 from PIL import Image, ImageSequence
 ROOT=pathlib.Path(__file__).resolve().parents[1]; DATA=ROOT/'data'; OUT=DATA/'stash-index.json'
 items=json.loads((DATA/'items.json').read_text())['items']
@@ -8,13 +8,15 @@ if OUT.exists():
 def build(pair):
  n,v=pair; u=v.get('i')
  if not u:return [],n
- if (n,u) in old:return old[n,u],None
  try:
   if u.startswith(('https://','http://')):
    with urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'TibiaLootSpriteIndex/1.0'}),timeout=20) as r: raw=r.read(8_000_001)
    if len(raw)>8_000_000:raise ValueError('oversize')
-   im=Image.open(io.BytesIO(raw))
-  else: im=Image.open(DATA/u)
+  else: raw=(DATA/u).read_bytes()
+  digest=hashlib.sha256(raw).hexdigest()
+  cached=old.get((n,u),[])
+  if cached and all(e.get('sha256')==digest for e in cached):return cached,None
+  im=Image.open(io.BytesIO(raw))
   if abs(im.width/im.height-1)>.15:raise ValueError('not square')
   out=[]; seen=set()
   for f,frame in enumerate(ImageSequence.Iterator(im)):
@@ -28,15 +30,16 @@ def build(pair):
    seen.add(key);L=len(idx);order=list(range(L));seed=(L*2654435761)&0xffffffff
    for i in range(L-1,0,-1):
     seed=(seed*1664525+1013904223)&0xffffffff;j=seed%(i+1);order[i],order[j]=order[j],order[i]
-   out.append(dict(n=n,source=u,img=u if u.startswith(('http://','https://')) else 'data/'+u,f=f,idx=[idx[i] for i in order],rgb=[x for i in order for x in rgb[i*3:i*3+3]],quick=[int(x*255/L+.5) for x in q]))
+   out.append(dict(n=n,source=u,sha256=digest,img=u if u.startswith(('http://','https://')) else 'data/'+u,f=f,idx=[idx[i] for i in order],rgb=[x for i in order for x in rgb[i*3:i*3+3]],quick=[int(x*255/L+.5) for x in q]))
   return out,None if out else n
- except Exception as e: print(n,str(e),file=sys.stderr);return [],n
+ except Exception as e: print(n,str(e),file=sys.stderr);return old.get((n,u),[]),n
 entries=[];missing=[]
 with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
  for es,err in pool.map(build,items.items()):
   entries.extend(es)
   if err:missing.append(err)
 if not entries:raise SystemExit('No sprites; refusing to publish empty index')
-if old and len(entries)<sum(map(len,old.values()))*.9:raise SystemExit('Index shrank >10%; refusing publication')
+lost={n for n,u in old}-{e['n'] for e in entries}
+if lost:raise SystemExit(f'Index lost {len(lost)} previously indexed names; refusing publication')
 obj=dict(version='stash-index-1',catalogCount=len(items),missing=missing,entries=entries)
 OUT.write_text(json.dumps(obj,separators=(',',':'),ensure_ascii=False));print(len(entries),'variants;',len(missing),'missing')
