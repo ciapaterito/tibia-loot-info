@@ -1294,6 +1294,47 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   document.getElementById('stashClear').addEventListener('click',()=>{STASH.rows=[];stashDraw();document.getElementById('stashResult').innerHTML='';document.getElementById('stashMsg').textContent=''});
   loadLocalItems().then(()=>renderStashItemOptions());
   document.getElementById('stashCloudRefresh')?.addEventListener('click',async()=>{const b=document.getElementById('stashCloudRefresh');b.disabled=true;try{await loadRemoteStashTemplates(true);stashDraw()}catch(e){stashCloudStatus('Wspólna baza: nie udało się odświeżyć ('+(e?.message||e)+').','warn')}finally{b.disabled=false}});
+
+  // Stash moderation: existing Supabase RLS and stash_admins membership.
+  const adminButton=document.createElement('button');
+  adminButton.type='button';adminButton.className='tinyBtn';adminButton.textContent='Panel moderacji';
+  document.getElementById('stashCloudRefresh').after(adminButton);
+  const adminDialog=document.createElement('dialog');
+  adminDialog.style.cssText='width:min(850px,90vw);max-height:85vh;overflow:auto;background:#20242c;color:#eee;border:1px solid #666;border-radius:12px;padding:20px';
+  adminDialog.innerHTML='<h2>Panel moderacji Stasha</h2><button id="modClose" class="ghost">Zamknij</button><form id="modLogin"><p><input type="email" name="email" placeholder="E-mail" required autocomplete="username"></p><p><input type="password" name="password" placeholder="Hasło" required autocomplete="current-password"></p><button class="primary">Zaloguj</button></form><div id="modControls" hidden><button id="modLogout">Wyloguj</button> <button id="modRefresh">Odśwież</button> <select id="modFilter"><option value="pending">Oczekujące</option><option value="approved">Zatwierdzone</option><option value="rejected">Odrzucone</option></select></div><p id="modStatus" role="status"></p><div id="modRows"></div>';
+  document.body.append(adminDialog);
+  const mod=id=>adminDialog.querySelector('#'+id);
+  const modStatus=t=>mod('modStatus').textContent=t;
+  function modReset(){mod('modLogin').hidden=false;mod('modControls').hidden=true;mod('modRows').replaceChildren()}
+  async function modVerify(){
+    const c=STASH_CLOUD.client;if(!c)throw Error('Brak połączenia z Supabase');
+    const {data,error}=await c.auth.getUser();if(error||!data?.user)throw Error('Zaloguj się kontem administratora.');
+    const m=await c.from('stash_admins').select('user_id').eq('user_id',data.user.id).maybeSingle();
+    if(m.error||!m.data){await c.auth.signOut();throw Error('Brak uprawnień administratora.')}
+    mod('modLogin').hidden=true;mod('modControls').hidden=false;
+  }
+  async function modLoad(){
+    try{
+      await modVerify();modStatus('Ładowanie…');mod('modRows').replaceChildren();
+      const {data,error}=await STASH_CLOUD.client.from('stash_corrections').select('id,item_name,feature_data,status,source,created_at').eq('status',mod('modFilter').value).order('created_at',{ascending:false}).limit(100);
+      if(error)throw error;
+      for(const row of data||[]){
+        const line=document.createElement('div');line.style.cssText='display:flex;align-items:center;gap:12px;padding:10px;border-bottom:1px solid #555;flex-wrap:wrap';
+        const f=stashFeatureDecode(row.feature_data);
+        if(f?.size===32){const cv=document.createElement('canvas');cv.width=cv.height=32;cv.style.cssText='width:48px;height:48px;image-rendering:pixelated';const ctx=cv.getContext('2d'),im=ctx.createImageData(32,32);for(let i=0;i<1024;i++){const p=i*4,q=i*3;for(let k=0;k<3;k++)im.data[p+k]=stashFeatureValid(f,i)?f.rgb[q+k]:85;im.data[p+3]=255}ctx.putImageData(im,0,0);line.append(cv)}
+        const label=document.createElement('span');label.style.flex='1';label.textContent=row.item_name+' · '+(row.source||'')+' · '+(row.created_at||'');line.append(label);
+        if(row.status==='pending')for(const [status,title] of [['approved','Zatwierdź'],['rejected','Odrzuć']]){
+          const b=document.createElement('button');b.textContent=title;b.className=status==='approved'?'primary':'ghost';b.onclick=async()=>{b.disabled=true;try{await modVerify();const {data,error}=await STASH_CLOUD.client.from('stash_corrections').update({status}).eq('id',row.id).eq('status','pending').select('id');if(error)throw error;if(!data?.length)throw Error('Zgłoszenie już rozpatrzone lub brak uprawnień');await modLoad();if(status==='approved'){await loadRemoteStashTemplates(true);stashDraw()}}catch(e){modStatus(e.message);b.disabled=false}};line.append(b)
+        }mod('modRows').append(line)
+      }modStatus('Wyświetlono '+(data?.length||0)+' zgłoszeń (maks. 100).');
+    }catch(e){modStatus(e.message)}
+  }
+  adminButton.onclick=()=>{modReset();adminDialog.showModal();modLoad()};
+  mod('modClose').onclick=()=>adminDialog.close();
+  mod('modRefresh').onclick=modLoad;mod('modFilter').onchange=modLoad;
+  mod('modLogout').onclick=async()=>{await STASH_CLOUD.client.auth.signOut();modReset();modStatus('Wylogowano.')};
+  mod('modLogin').onsubmit=async e=>{e.preventDefault();try{const c=STASH_CLOUD.client;if(!c)throw Error('Brak połączenia z Supabase');const form=e.currentTarget;const {error}=await c.auth.signInWithPassword({email:form.elements.email.value.trim(),password:form.elements.password.value});form.elements.password.value='';if(error)throw error;await modLoad()}catch(e){modStatus(e.message)}};
+
   initStashCloud();
   drawRecent();
   loadCreatureCatalog().then(ok=>{if(!ok)setStatus('TibiaData v5/v4 niedostępne • używam bazy lokalnej','warn');restoreState()});
