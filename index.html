@@ -876,37 +876,76 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){const pv=document.getElementById('appPrice').style.display==='block';e.preventDefault();(pv?itemSearch:mobSearch).focus()}});
 
   // ---- Stash ze screena: siatka slotów -> sprite'y itemów + odczyt liczb ----
-  const STASH={rows:[],libP:null,wikiCatalogP:null,id:0},LKEY='tibiaLootInfoStashV4';
+  const STASH={rows:[],libP:null,wikiCatalogP:null,id:0},LKEY='tibiaLootInfoStashV6';
   // Dwa wzorce startowe pochodzą z oryginalnego screena i zostały potwierdzone
   // przez użytkownika: Red Crystal Fragment (70) oraz Small Diamond (348).
   const STASH_BOOTSTRAP=[
-    {n:'Red Crystal Fragment',data:'mJqai42NiYuLg4WFfoCAf35/gICAgIB+gn9+hH9/jYGDUjpBRjc3g3J2gXp7enx6eH97eX59iI2MgIKCgICAg4OEdXV2cnJye3t8fn1+iYuLfH5+enx8dHZ2b3FxcG9wcXBxcXFvcXFvdHZ0Rzc3/+D77IelbDdCfmdrZV5dZWdlb3JvdHZ0e3t6ZmZldHR1a2trbm5vfn1+cnJygICAdXJ0dG9xa2trZWdnZGZmY2hnZWdlZmZlNzc3////+42u2Fd/44ijZjc9fmlsbGdlamNkZ1hbfF9nYT1ISzc3Szc3WkRMbmJnamRnh4WGemxxdmVramRnYGJiWWJgVmJfWGFdXl5dNTc3lmt1//3/12uLx0xyvlp4Ujc3fHFxTDc8Sjc3ZDc3lTdNuEltslFwmFltWTc/cWRph4WGemxxdmVra2NnYmFiXGFgWWBfW2BdYV1dTjk8mG14bzdC/+P/1FB50Fh8aDdARjc3cEJQp151yVd8+HSfxUFsozdZczdIVTc+b2VphIaGdG9xcGhrbWNnaF5iZlxgZVtfYV1dZVtdSzc5eFJbg0xZfzdB8HaZzFd4bzc7eT9Pq150rEpn8n2gljdEhTdCiUVaTDc8X2FfaWhphIaGcXBxamdpZ2JkZV5hZlxgY1tfYV1dZlpdblFXWTc5eUVQgTdJiDc9536bkUVZcjc9r1dx/936kzdKjzdPhUJXVzc8Xl5dWWhhZGlohYSFcG9wZmhoXmVjWWJgYGlnVl1bTlNQaV1dWzc8XDc3XTc3bTc6fDc/sVhwolVpeDdBjD1UgjdLdTdDf0VVVTc4XElLVVVRUVhUZWdlhoOFcG9wY2hnWGZiU2NfWF9dbGVoTDc3YDc7q2R214ueo2Fxbjc/ajc5h0VVq2Z3dDc7ezc7gjdCbDc5WTc3gFpjTjc5QTc3SDw8aGRkhoOFcW5wY2hnVWhiVWNfZFVbUjc374Om1VN7qDdT5H2anE5gcjdDXDc3Yjc8kFljgTdFqDdM2E127X+ehzdIYzc3f0VVm19wTzc3cGFlhoOFc25wZWdnWGZiW19fTTc42o+p1lR+2EVz/9L3ljdIhDdCeDc/czc9cTc9Xzc3hTdEzVF0+HGZt0loiDdCkz1WhjdNq150dj9OdGFmfXp8gHp9a2lqbnBwZVldSDc3zIig7JGu////izdElTdPhzdCuVFr/HebxEFkjTc/cTc3cTc3//3/fDdEkjxTkDdIrEpnoFhsUDc3cmRnfHx9dnN1eHV3W1haY1ZbRjc3//b/////hj5SfTdCkT5UcDc3mTdO/3+mxzdezE5w6oOefTdHbDc9h0JTiTdJjzc96XqcgUBSTTc3cGdojYyNYV5ga2trWV1cY2hnYV5gRDc5lWl2omR1iEFTdDdAbTdAgEVRgjdD/9Ds3FZ72lV56n6cfTc5hjdHijdC/4Cnz1x/YDc3a1hbcGlpQTc5Szc3UTc5b1lhbWNnY2BiVk9SSDc3XTc8bjc/15mo/+TsaEBFfkhShDdD//j//3+n+IqphjdCeTc64oKcy0xzvU5wVzc3aFpbbmlpTTc43HucwlN5aTc3VTc3Tzc5bFphVVBQQTc3ckNPdDtKYzc/XDc4gklWhzhNkTdE/////+v/dTdHfTpNqVhwt0tsu1t4YzdBZFZXbWhoWzdEv1V5+Xyn/9z955eyo1VwZTc/ZlBWQDc3ZDc3cTc9bDpFaDlCVzc3iDxPu153sVZvZzc3ajc6azc3hTdH4oKecDc4ZT9IfG1ubWhoSjc8gEBWjT1ZdjdK/////4ayz097eDdGgD9RoDdWlzdPcjdFaDlCdDdAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAhHh9XzpHfUpccTxOdzdB//j//3emvll6fzc/5G+Syld6kUJWbTc+eztLgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAhXt/VTpCbURQbTxLcjdEjzdM/9T37oeohDc/jzdH////+Iiqu2B7az5JgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgn1/e2puRTc3dE5ZZzdEbDc/2IihrlVyfTc+gDdDgzdB////6oilVzc6gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAf35/enV1b2VnODc3aEtTdEtXpXKCZTc8cDdCdDdDeTdBlTdR//L/ZDxGgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAfX9/eX57ZmhmXVhYPzc3Tjs/STc3dVFbXTc+dkRRgUZWdDdByYaYZjdCgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAfoKCaXBsZGtnXmNgWl1aWVRUW1JTXVFTYk5TSTc3Wzc/e1BdZzdFgUlagICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgYaFb3RwaXBsYmllYGRhYGJgYWRhY2NhZmFhaVpeZlNYRTc4WTpDk1dpgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAiIqKeHh2c3NybW1saWlnZmhmZ2lnZ2lnaWlnZF9fgHt7YGJgUD9Dnl9zgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA////////////////////////////////////////////////////////////////////////////APD/A8D/DwD/PwD8/wDw/wPA/w8A/z8A/P8AAA==',seed:true},
-    {n:'Small Diamond',data:'kpSRhISEgICAfHp7eHh4eHh4fHp7goCBhISEcnBzfHx+goKEfnx/enh7eHZ6goKEgoKEfnx/fnx/fHp7dnZ2fnx9fnx9fn57fn57hoSCjI6Kfnx9enh5dHR0cnBxcG5vcnJydHR0dnR1cnBzbGptbmxvdnZ4bGpubmxvXl5gamhsbGptcnB0eHh4dnZ2bmxtbmxtbmxrbmxrenh3hIaDdnZ2cnJybmxtbGprampqaGhoZmZmZmRlbGpuZGJlYGBiZmZobnBxaGpscnJ3YGBlWlpeYGBiZGZlamxrZGJhZGJhZGJhZGJfamhkfHx8bmxtaGhoZGRkYmBhYmBhYGBgXFxcWFZZYF5hZGJlXl5gUlJUUFJTOjo9Ojo/Xl5jVFRZVFRZVFRXWFpZYF5fYF5dYF5dYGBbYl5bfoCAbmxvaGhqVlZWZmZmYFxgamZqYGBiVFJVYlxjXFheWlhdZmRqNDQ1////////Pj5DZGZqWlxgWFhaVFRXYF5fZmZmXFhXaGRjZmJifn5/aGZpbGpuYmBhXlxdXlpeZmJmVFJXXlxiYl5hYFxiWFZcPDo/////wsDF////PDxAXFxhYmRoXF5gOjo9NjQ1ZmZmYmBeXlxbYFxcfoCAamhsZmZoaGZpWlpcXFhZXlxfWFZdVFJXXlxfWlZZPDo/NDQ5NDQ3////zs7VODhANDQ3ODg9ODg7////////RkRFXFpYYFxcZmJifH59dHJ1XFpeZGJmYGBiWlZYWlZZZmRuPjxDNDQ0XlxdODY8////////PDpC5ubsNjY8////////REZKtra4////SEhITkpLXFpYZGJhfHx+bmxvYGBiXl5gXFpeWFZXYF5jNDQ7////////Pj47////xMLJ////Qj5JNDQ0////uri/////QD5E////1NLWPjw/YGBgaGZnZGJjfnx/bmxvYGBiXl5gXFpeXl5gNjY6////ysbROjg5////5uTp////1NLeNDQ4NDQ35uTs////0tDXQkBGREJHNDQ2NDQ0TEpLZGJjZGJjgH6BbmxvYGBiXl5gXFpePjw/////9vT/////PDo7//////////z/QD5K////////QD5I7uz15uTsQkBG////////UE5RWlhZVlRVZGRkgH6BbmxvYGBiXFpeXFpgPDpA////////PjxD////Pj5AOjg+NDQ4////zMrT////NjQ9NjQ9NDQ1////0M7T////PDo9NDQ0ZmRlZmRlgH6DbmxycG5zWlpeXFpgUE5UPDpAPDw+////wL7G////QkBI////8O72////0tDaNDQ6OjhC////8vD4////2tjdPDo/////RkRHZmZofnyBcnB1amhuXlxiWlhgXlxkQkBF////8O7v////2tbjQkBF////////8O747uz1QkBKNDQ1////////////9PL3NDQ2////Pjw/aGZpfnx/dHJ1ZGJlZmRnWFZbWFZgQkBH////////+Pb/8Oz8ODY8NDQ1PDpCNDQ+QkBMPjpHvrrHQj5JNDQ4NjQ8NjQ5NDQ0wsDDPjw/aGhqfnx/dHR2YF5hamhsVlRZWlZjOjZBODY3NDQ0NDQ9NDQ/NjQ7////PDhDPDhF////////Qj5L////wLzH////Pj5DQkBGODY6NDQ0aGhqfnx9cnBxZGJjYF5fWlhdPDpG////xsTQ////PjpN////yMTT////Qj5N////1tTg////QD5K4N7q////1tTcQD5E////////REJFbGpufnx9aGhogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgH58aGhogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgH58cG5vgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgH58cnJwgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgH58cnJwgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIB+cnJwgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIB+cnJwgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgHx9fHh6gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAhoKDenZ4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA/////////////////////////////////////////////////////////////////////////w8AADAAAMAAAAADAAAMAAAwAADAAAAAAwAADAAAAA==',seed:true},
+    {n:"Red Crystal Fragment",quantity:70,mode:"full",data:"VEIDAUYAIACVlZaKiop+fn57e3x1dXZxcXJxb3BycHJycHBycHB4c3J0cnBpbmpxdnJ5eXhoaGZ5e3h9gH5ucHCDg4Rua2xwbnB3dXZvbW50cXKDgIJ7eHqEgYKRjpKal5qgnaBnZGiPj5CAgIBzc3RxcXJra2xmZmZnZGZoZmZoZmRqZWRsZWZ1Z2o6ICguHR5rWFxpYGJiYmBgZWJhZGRwc3JoaGhoZmZraWpdW1xaWFhjYWJmY2RvbW58eXyFgoagnaBnZGiFhYZxcXJkZGRiYmJcXFxXV1hYVVZZVlhZV1ZZV1ZcXFovHR7/xuLUbYxUHShmTVJNRERNTUxXWFZcXFpjYWBOTExcWlxTUVJWVFZmY2RaWFhjYWJwbXJ5d3qgnaBnZGh+fn5oZmZdWFpcVVhTUVJNTU5MTExLTk5NTUxOTEwfHR7/9//jc5TAPWbLbopOHSRmT1JUTUxSSUpPPkJkRU5JIy4zHR4zHR5CKjJWSE5SSk5YVVZkYmZua26gnaBnZGh0dHRva2xiUlheS1JSSk5ISEhBSEY+SEZAR0RGREQdHR5+UVz/4/y/UXKvMlimQF46HR5kV1g0HSIyHR5MHR59HTSgL1SaN1aAP1RBHSZZSlBZVlhjYWJ4dnihnqJoZWh0dHRva2xiUlheS1JTSU5KR0hER0ZBRkZDRkRJQ0Q2HyKAU15XHSj/yea8NmC4PmJQHSYuHR5YKDaPRFyxPWLgWoatJ1KLHUBbHS49HSRXS1BZVlhjYWJ4dnihnqJoZWhzdXRsbGxcVVhYTlJVSU5QREhOQkZNQUZJQ0RNQUQzHSBgOEJrMkBnHSjYXIC0PV5XHSJhJTaTRFqUME7aY4Z+HSptHShxK0A0HSJHR0ZRTlBZVlhjYWJ4dnihnqJqZ2x0dHRsbGxZVlhSTVBPSEpNREhOQkZLQUZJQ0ROQERWNz5BHSBhKzZpHTBwHSTPZIJ5K0BaHSSXPVj/w+B7HTB3HTZtKD4/HSJGRERBTkhMT05YVVZiYGJ4dnignaBraWx1cnRtamxYVVZOTk5GS0pBSEZIT04+Q0I2OTZRQ0RDHSJEHR5FHR5VHSBkHSaZPlaKO1BgHSh0IzpqHTJdHSpnKzw9HR5ELzI9Ozg5PjpNTUxWVFRiYGJ4dnignaBtam52cnRuaWxYVVZLTk5ATEg7SUZARURUS040HR5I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f4BqamhraWhta2ppZ2ZkYmJiYGBiYGBjY2JmZ2RkZmRma2hvb2x2aGoxISTRyMjX0dI0Li5oZGRRVFJXX1pbYl4lKCTY1tTe2trV0NDRz84oJiSGhIScmpqVk5KXl5h6enp6e3h6e3h9e3p7eXh5d3Z4dnZ4dnZ4dnZzdHJucW5wdXJ2e3hyeHRvcnAkJCIuLCp7d3Z5d3Z4eHZ2eXZoa2hra2ooJiQrKSgdHR4dHR6AgH6QkY6bm5qUlJKipaSSlZShoaChoaCloqKloqKloqKloqKmpKKmpKKhoaCbnpyfoqCipaKipaKgo6CpqaicnJqgnpyurKqen5yjo6KfoJ6cmpqhn56cmpqdnZyfoqCWmJaipaKZnJqSlZJgY2JXWVhjY2JjY2JmZGJnZWRpZ2ZraWhraWhsbWpucW5tcGxwc3B2eXZ2eXZ5e3h0dXKIiYZ/f35/f36Afn6Afn6Rj46QjoyDgYCSkI6NjYyMj4ydo6CYnZqYnZqRlpL//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////w==",seed:true},
+    {n:"Small Diamond",quantity:348,mode:"full",data:"VEIDAVwBIACNjoyNjoyHioZ+gH5wcnBmaGZ1dHZ1dHZ1dHZ2dnZ3dnh3dnh2dnZ1dHZ2dHh2dHh3dnp1dHhzcnZycnRzcnZycnR2dHZ6dnh2dHZ5dnh1cnR+fH6MioyTlJKToJhXYliGiIZ5fHhramxnZmhiYmJfXmBfXmBiYmJoaGhramxYVlpjYmZpaGxkZGZgXmJfXmJpaGxpaGxkZGZkZGZiYmJdXF5kZGRkZGRkZGJkZGJtampzcHB6eHaEhISeoqRgZGaAgoBydHJkZGRgYGBbWlxYWFhWVlZZWFpbWlxcXFxYVlpSUFRUVFZdXGBTUlZUVFZFREhRUFRSUFRZWFxfXmBdXF5UVFRUVFRUVFJUVFJhXl5tampzcHB4eHiZmqBcXGJ+gH5rbmpdXF5ZWFpUVFRSUlJRUFJPTlBNTE5MTExTUlZKSExHRkpNTFBVVlhPUFRYWl5HSExAQEZGSEpKTExQUlJKSkhKSkhKSkhKSkZRTkxhYFxtamhxcnCbnKBdXmR3eHZiZGRUVFRPTlBLSkxISEhISEhHRkhDQkQ+PkBGRkhKSExFREg5ODw3ODogIiQgIiZERko6PEA6PEA6PD4/QEBGRkZGRkRGRkRGRkJIRkJRTkxhYFxrbGqbnKBdXmRzdHZlaGhUVFZPTlI9PD5NTE5HREhRTlJHRko6OjxIREpDQEZAPkRNTFIbGhz///////8kJipLTFJBQkg+QEI6PD5GRkZNTE5CQD5OSkpMSkpWVFJmZGJwcHCcnKJlZmxydHRkZmZOTlBTUlZISEhEREREQEZMSk46Oj5FREpIREhHQko/PkQiICb///+opqz///8iIihCREhJSlBDREggIiQcHBxNTE5JRkZFQkJHRERQTkxgXl5qamqWmJxfYGZzdHZlaGhRUFRNTFBOTlBBQERCPkBFQkY+PEQ6Oj5FQkZAPEAiICYbGiAbGh7///+0trwfICgbGh4eICQeICL///////8sLCxDQEBHRERMSkpWVFJmZGJwcHCcnKJlZmxxcnJjZGRaWFxDQkZLSk5HRkpBPkBAPEBNSlYkIiobGhxFQkQeHiT///////8jIirMzNQcHCT///////8rLDKcnqD///8vLjA0MDJDQEBLSEhWVFJlYmJxcHKcnKJmaGxxcHRjYmZUVFZHRkpFREhDQkY+Pj5GREobGiL///////8kJCL///+qqLD///8oJjAbGhz///+gnqb///8nJiz///+7ur4kJCZHRkhOTk5KSkpUVFRiYmJ1dHicnKJsbnJycnRkZGZUVFZHRkpFREhDQkZFREgdHCL///+wrrggICD////MytD///+7uMYbGiAbGh7NzNT///+4tr4pKC4qKC4bGh4bGhwyMjJKSkpKSkpVVFZiYmJ3dnqdnqRucHRzcnZmZGhUVFZHRkpFREhDQkYkJCb////d2uj///8iIiL////////m5O4nJDL///////8nJDDU0tzNzNQpKC7///////82NDhAQEA8PDxLSkxVVFZhYGJ2dHidnqRucHRzcnZmZGhUVFZHRkpDQkZDQkgjIij///////8kIir///8lJCghICYbGiD///+ysLr///8cGiQcGiQbGhz///+2tLr///8iIiQbGhxMTExMTExVVFZgYGBzcnacnKJucHRzcnhmZGpVVFpWVlpBQEZDQkg3NjwjIigjIib///+npq7///8pKDD////W1N7///+5uMIbGiIhHir////Z2OD////AwMQiICb///8sLC5NTFBUVFZfXmJycnSbnKB4eH5ycnZkZGhYVlxRUFZFREpBQEhFREwoJiz////W1tb////AvsooJiz////////W1ODU0twpJjIbGhz////////o5u7a2N4bGh7///8kJCZOTlBUVFZdXGBwbnSZmqJ4eH5ycnRkZGZaWFxKSExMTE4+PEI/PkgoJi7////////f3OrW1OQeHiQbGhwjIiobGiYpJjQkIi6koq4oJjAbGiAdHCQcGiAbGhyopqokJCZPTlJUVFZcXF5vbnSZmqJ4eH5ycnRkZGZbWl5GRkhRUFQ8OkBAPkogHigeHh4bGhwbGiQbGiYcGiL///8iICoiICz///////8oJjL///+mpK7///8lJCopKC4eHiIbGhxPTlJUVFZcXF5ranCXmKB4eH5ycnJkZGRYWFhKSkpGRkZAPkQjIC7///+tqrj///8kIDT///+uqrr///8oJDT///+9usj///8nJDLHxNL///+9vMQnJiz///////8qKixTUlZaWFxoZmpoZmyUlJx6fIBycnJkZGRPTlBRUFJAQEAgHiT////Nytr///8nJDb////LyNr///+9usoqKDbMytj///+9usgqKDQeHCjY1t7LytIjIiicmqD///8vLjJYVlppaGxiYmRqaG6XmKCAgoZzdHJmZmRPTlBRUFJAQEIgHiL////////g3ugyMDz////////Z1uTPztodGij////c2ubLyNYgHij///8dHCQlJCoeHiT+/P+urLAkJCY/PkJPTlJnZmptbHKZmqKChIhzdHJmZmRWVlZNTE5GRkZAQEIbGhwcGiAbGh4bGiIcGiIbGiAgHiYeHCgeHCgdGigbGiAbGiAbGiQbGiIrKjL////////a2N4uLDAbGhwbGhwbGh51dHhrbHKXmqCBhIhzdHJmZmRZWFhNTExISEZDQkQ5ODobGhzT1Nbe4OTf4ObT1NglJiz///+pqrAbGiT////MzNYhHirU0topKDAlJCobGh4eHiLV1NjW1tjh4OTNzNAdHCBzdHqXmqCBhIhzdHJmZmRZWFhOTkxISEZDQkIkJCLR0NDd3uAjJCQbHBzMztDk5ugtLjT///8nKDD///8iIirNzNTY1t4nJC7///8oJirU1Nbd3OAqKiwbGh7Ewsba2twqKjCUmJ6Dhop1dHRnZmZZWFhOTkxISEZDQkJFRkIdHhwbGhwbHhwbGhzT1NTY2todHiLMztDR0tgdHiTMzNLV1Nrc2uAiICaTkpgrKi7OztDk5OYcHB4dHCDPztLi4uQkJiqUmJ6FiIx1dHRnZmZZWFhOTkxISEZDQkI/QDxEREAcHhzP0s7V2NTe4N4lJigcHh4gIiQbGhzHyMwiIijU0tjS0NYrKjD///+0srYnJirMzM7U1NbT0tba2twbGhxtbnKTlpqGio50cnJmZGRiYGJYVlZRUFBLSkpHSkZNTkxKTEobGhwdHh7V1tbR1NQmKCgbGhzQ0tIjJCQbGhzV1trNztIjJCjR0tgjIibV1NjT0tQvLjAbGhzT0NLT0NIkJCaQlpqIjpB5dnhsaGpgXmBWUlROTkxISEZPUFIiJCQbHBxERkYgIiLQ0tLX2toeICAcHh7HyMjh4uLe4ODX2NzU1NrY2t4uMDQbGhzS0NTV1NYoKCghHiDS0NLl4uQgHiKPlpiJkJCAfH52dHZraGpgXmBZWFpTUlQbGhzNzs7V1tYgIiIbHBzT1NTh4uIlJihUVlYbGhwbHBwbHBzMztDf4OQiJCZCREYgHiLW1tjd3N4kJCQbGhzOysze2twpKCyPlpiMkpSDgIJ8enp5dnhubG5nZmhhYGJlaGggIiLKzMzb3NzW2NjU1tYlJihbXFxfYmJiZGReYGAgIiLR0tbW2NomKCpcXmBgXmIhICTR0NLb2tzd2tzW0tQlIiR+foCOlJiOlJaVkpSRjpB8enp3dHZ4eHh4eHhxcnJqbGweIiIbGhwcICAbGhxxdnZqbm5tcnBtcnBtcnBtcnAbGhwbGhxtbnJwcnR3dnh1dHYgICAeHh4gHh4bGhyAfH6MjI6VnJ6UmpykoKKhnqCfnJ6amJqbmpybmpyeoKCipKSZnpydoKCboKCeoqKboKCdoKCanp6ZnpyZnpyZnpyZnJ6WmJqeoKKbnJ6fnqCioqKampqdnJ6urK6dmpyempybmp6iqKyboqJZVlhYVlZkYGJfXF5gYGBgYGBkZmZgYmJmampkaGhhZmRmampvdHJ0eHh7gH57gH57gH57gH5/gICChIR6fHx+gICDgoR/foCHhoiEhISJhoiSkJKQjI6WlpiXmp6Tmpr//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////w==",seed:true},
+    {n:"Small Ruby",quantity:139,mode:"full",data:"VEIDAYsAIACOjo6EhoZ+fn54enhwcmxucG5ucG5ucHBucHBubm5ubm5ubm5wcHBydHRydHRsbm5ucHBycnJydHR0dnZwcHBycnBwcm5qbGpucG5ucG50dnR8fnp6eniMkIqWnpZYXl6EhoaAgoJ2dnZsbGpgYl5eYF5eYF5eYGBeYGBeXl5eXl5eXl5eXl5eYGBeXl5YWFhaWlpcXl5eXl5gYGBcXFxgYmBgYl5aXFheYF5eYF5mZmRydHJ0dHKEiISYnphYYGCAgoJubm5maGhgYmBYWlhYWFZYWFZYWFhYWFhWWFhWWFhWWFhWWFhUVlZSVFROTk5OUFBQUlJSUlJUVlZQUFBYWFZWWFZQUlBWVlRMTkpWWFZmZmRqamh2enaUmpRWXl50dnZwcHBeYGBWVlRSVFBISkpISkpISkpISkpISEhISEhKSkpKTExMTExOTk5QUFBQUFA8PDpAQD5ERkRISkhOTkxKSkhERkRCQkBERkRQUE5UVlRmaGZydnCUmpReZmZ0dHRkZmZSVFRKSkhGSEhGSEhGSEhGSEhGSEhERkZERkZERkZERkY6Ojo6Ojo6Ojo6OjhISkhERkRAQD48PDpISEZERkRERkJCQkBCREJMTkpSVFBkZGJscGqSmJJeZmZ2dnZkZGRSUlJISEhEREREREZEREZEREZEREZCREZCREZCREZCRERCQkBCQkBCQkBERkBGSERERkJAQDw8Pjg+QDxAQD5EQkJCREJAQD5ITEZOUE5gYmBmamSUmpReZmZ0dHRmZmZUVlZITEpGSkg+QEI+QEI+QEI+QEI+QEI8QEA8PkA8Pj5CPjpEPDpCPjo8Pjo8QDo+QjxESEJISkY4ODg+OjxCQEJGRERAQD5ISkRQUExgYFpiZl6UmpRgaGh0dHRkZGZQVFRESkpASEg2QEA2QEA4QEA6QEA6QEI2PkA2QEA4OjokGBguGBhIPjo6OjQ8Rjw+Sj40PjQ4PDY+Nj5GOkRIQkY+PD5AQkBISEJUUEZiXlRucmiUmpRocHB0dnZkZGZSUlRGSEpCSEg6QEA6QEA6QEA6QEA6PkA4QEBATkoiJCD/9viKZmoyGBgkGBg8PDQ2OC4kHhgkGBhIOkI+Mjw2MDQ4NjZEQkBKRkJWUkhgXlRucmiUmpRocHB2dHZkZGRUUlJISEhGRkZAPj5APj5CPj5APjw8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enpycnJqamhkZmRsbGxkZGQYGBjExMTS0tLS1NTY2togICBWWFheYGAYGBjKzMzc3tzg4uDg4t4qLCpaWlheXlwYGBjKysjk5ODS0MwuLCh2cnCMhoSUkI6MjIiQkJCAgoJ6fHx2eHZ2eHRydHRubm52dnYYGBggICAeHh4YGBhoaGh8fn5kZmZubm4aHBwgIiAaHBoYGBhqamhwbmxoZmRwcG4aGhgYGBgaGBh0cm6AfHqclpSenJiQkIyalpiempqamJiWmJiYmJaGiIiampqampqSlJSQkpKcnJyampqSlJSSlJSQkpKcnp6YmJaMjoqeoJ6gop6eoJ6YmpicnJqampigoJ6MjIqenJycmpiUkpCkoKKmoqSQkpBURk5gVlxgXGBgYGBeYmBgZGRiZmZkZmhkZmhmaGhmamhobGhobGhwdHJwdHJwdHJwdHB4fnh4fnh4fnh4fniEiIaGiIaGiIiGiIiIiIiKioqOkJCSkJSUkJqUlJyMjo7//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////w==",seed:true}
   ];
   let LEARN=[];
   try{const saved=JSON.parse(localStorage.getItem(LKEY)||'[]');if(Array.isArray(saved))LEARN=saved.filter(x=>x&&x.n&&typeof x.data==='string')}catch{}
   for(const seed of STASH_BOOTSTRAP)if(!LEARN.some(x=>x.n===seed.n&&x.data===seed.data))LEARN.push(seed);
   function stashBytesEncode(bytes){let raw='';for(let i=0;i<bytes.length;i++)raw+=String.fromCharCode(bytes[i]);return btoa(raw)}
-  function stashBytesDecode(value){try{const raw=atob(value),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out.length===2113?out:null}catch{return null}}
-  // Wysokorozdzielczy wzorzec 26x26: kolory są normalizowane względem tła
-  // danego slotu, a piksele licznika są wyłączane z maski ważności.
-  function stashFeatureEncode(px,mask){
-    const size=26,origin=3,corners=[];
-    for(const [y0,x0] of [[3,3],[3,28],[28,3],[28,28]])for(let y=y0;y<y0+5;y++)for(let x=x0;x<x0+5;x++)if(!mask[y*36+x]){const q=(y*36+x)*3;corners.push([px[q],px[q+1],px[q+2]])}
+  function stashBytesDecode(value){try{const raw=atob(value),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return [2113,2119,3208].includes(out.length)?out:null}catch{return null}}
+  // Feature v3: 32x32 full item area + foreground mask. Unlike the old 26x26
+  // crop, it retains the entire stack pile. Different pile shapes become
+  // separate learned visual variants; we do NOT assume fixed quantity bands.
+  // Header: TB, v3, mode (0=OCR pixels masked, 1=whole tile), quantity, width=32.
+  function stashFeatureWrap(payload,quantity,mode){
+    if(!payload||payload.length!==3200)return'';
+    const q=Math.max(0,Math.min(65535,Math.round(Number(quantity)||0))),out=new Uint8Array(3208);
+    out[0]=84;out[1]=66;out[2]=3;out[3]=mode?1:0;out[4]=q&255;out[5]=(q>>8)&255;out[6]=32;out[7]=0;out.set(payload,8);
+    return stashBytesEncode(out);
+  }
+  function stashFeatureSetMetadata(data,quantity,mode){
+    const b=stashBytesDecode(data);if(!b)return data;
+    const f=stashFeatureDecode(data);if(!f)return data;
+    if(f.size!==32)return data; // legacy templates stay readable, but are never rewritten as if they were 32x32
+    const payload=b.subarray(8);
+    return stashFeatureWrap(payload,quantity,mode===undefined?f.mode:mode);
+  }
+  function stashFeatureEncode(px,mask,quantity,mode=0){
+    const size=32,origin=2,corners=[];
+    for(const [y0,x0] of [[0,0],[0,28],[28,0],[28,28]])for(let y=y0;y<y0+4;y++)for(let x=x0;x<x0+4;x++){const q=((origin+y)*36+origin+x)*3;corners.push([px[q],px[q+1],px[q+2]])}
     const med=k=>{const a=corners.map(v=>v[k]).sort((x,y)=>x-y),m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
     const bg=[med(0),med(1),med(2)],rgb=new Uint8Array(size*size*3),valid=new Uint8Array(Math.ceil(size*size/8));
-    for(let y=0;y<size;y++)for(let x=0;x<size;x++){const sx=origin+x,sy=origin+y,i=y*size+x,q=(sy*36+sx)*3,o=i*3;if(mask[sy*36+sx]){rgb[o]=rgb[o+1]=rgb[o+2]=128;continue}valid[i>>3]|=1<<(i&7);for(let c=0;c<3;c++)rgb[o+c]=Math.max(1,Math.min(255,Math.round(px[q+c]-bg[c]+128)))}
-    const bytes=new Uint8Array(rgb.length+valid.length);bytes.set(rgb);bytes.set(valid,rgb.length);return stashBytesEncode(bytes);
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const sx=origin+x,sy=origin+y,i=y*size+x,q=(sy*36+sx)*3,o=i*3;
+      if(mask[sy*36+sx]){rgb[o]=rgb[o+1]=rgb[o+2]=128;continue}
+      valid[i>>3]|=1<<(i&7);
+      for(let c=0;c<3;c++)rgb[o+c]=Math.max(1,Math.min(255,Math.round(px[q+c]-bg[c]+128)));
+    }
+    const payload=new Uint8Array(rgb.length+valid.length);payload.set(rgb);payload.set(valid,rgb.length);
+    return stashFeatureWrap(payload,quantity,mode);
   }
-  function stashFeatureDecode(data){const b=stashBytesDecode(data);if(!b)return null;return{rgb:b.subarray(0,2028),valid:b.subarray(2028)}}
+  function stashFeatureDecode(data){
+    const b=stashBytesDecode(data);if(!b)return null;
+    const v3=b.length===3208&&b[0]===84&&b[1]===66&&b[2]===3;
+    if(v3){const payload=b.subarray(8);if(payload.length!==3200||b[6]!==32)return null;return{rgb:payload.subarray(0,3072),valid:payload.subarray(3072),quantity:b[4]+b[5]*256,mode:b[3],version:3,size:32}}
+    const v2=b.length===2119&&b[0]===84&&b[1]===66&&b[2]===2,off=v2?6:0,payload=b.subarray(off);
+    if(payload.length!==2113)return null;
+    return{rgb:payload.subarray(0,2028),valid:payload.subarray(2028),quantity:v2?(b[4]+b[5]*256):0,mode:v2?b[3]:0,version:v2?2:1,size:26};
+  }
   function stashFeatureValid(f,i){return !!(f.valid[i>>3]&(1<<(i&7)))}
   function stashFeatureDistance(a,b){
-    if(!a||!b)return 1e9;let sum=0,count=0;
-    for(let i=0;i<676;i++){if(!stashFeatureValid(a,i)||!stashFeatureValid(b,i))continue;const q=i*3,ar=a.rgb[q]-128,ag=a.rgb[q+1]-128,ab=a.rgb[q+2]-128,br=b.rgb[q]-128,bg=b.rgb[q+1]-128,bb=b.rgb[q+2]-128;
-      const fa=Math.abs(ar)+Math.abs(ag)+Math.abs(ab)>30,fb=Math.abs(br)+Math.abs(bg)+Math.abs(bb)>30;if(!fa&&!fb)continue;
-      sum+=Math.abs(a.rgb[q]-b.rgb[q])+Math.abs(a.rgb[q+1]-b.rgb[q+1])+Math.abs(a.rgb[q+2]-b.rgb[q+2]);count++}
-    return count>=60?sum/count:1e9;
+    if(!a||!b||a.mode!==b.mode||a.size!==b.size)return 1e9;
+    const size=a.size,total=size*size;let sum=0,weight=0;
+    for(let i=0;i<total;i++){
+      if(!stashFeatureValid(a,i)||!stashFeatureValid(b,i))continue;
+      const q=i*3,ar=a.rgb[q]-128,ag=a.rgb[q+1]-128,ab=a.rgb[q+2]-128,br=b.rgb[q]-128,bg=b.rgb[q+1]-128,bb=b.rgb[q+2]-128;
+      const fa=Math.abs(ar)+Math.abs(ag)+Math.abs(ab)>28,fb=Math.abs(br)+Math.abs(bg)+Math.abs(bb)>28;
+      if(!fa&&!fb)continue;
+      const x=i%size,y=(i/size)|0;
+      // The bottom-right counter is informative, but should not outweigh the pile itself.
+      const w=(x>=16&&y>=19)?0.45:1;
+      sum+=(Math.abs(a.rgb[q]-b.rgb[q])+Math.abs(a.rgb[q+1]-b.rgb[q+1])+Math.abs(a.rgb[q+2]-b.rgb[q+2]))/3*w;
+      weight+=w;
+    }
+    return weight>=24?sum/weight:1e9;
   }
+  const stashNameKey=value=>String(value??'').normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g,'').replace(/\s+/g,' ').trim().toLocaleLowerCase('en-US');
   // ---- Wspólna baza wzorców Stash (Supabase) ----
   // Przeglądarka korzysta wyłącznie z publishable key. RLS pozwala tylko czytać
   // zatwierdzone wzorce i dodawać propozycje; zatwierdzaniem zajmuje się właściciel w panelu.
@@ -939,7 +978,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
         .select('item_name,feature_version,feature_data,feature_hash')
         .eq('active',true).eq('feature_version',1).limit(5000);
       if(error)throw error;
-      STASH_CLOUD.templates=(Array.isArray(data)?data:[]).filter(x=>x?.item_name&&typeof x.feature_data==='string'&&stashFeatureDecode(x.feature_data));
+      STASH_CLOUD.templates=(Array.isArray(data)?data:[]).filter(x=>{const f=x?.item_name&&typeof x.feature_data==='string'?stashFeatureDecode(x.feature_data):null;return !!f&&f.size===32;});
       STASH_CLOUD.lastLoad=Date.now();STASH_CLOUD.error='';refreshLearnCache();
       stashCloudStatus('Wspólna baza: połączono • '+STASH_CLOUD.templates.length+' zatwierdzonych wzorców online. Poprawki są wysyłane do kolejki zatwierdzania.','ok');
       return STASH_CLOUD.templates.length;
@@ -947,42 +986,71 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     try{return await STASH_CLOUD.loadP}catch(e){STASH_CLOUD.error=String(e?.message||e);throw e}
     finally{STASH_CLOUD.loadP=null}
   }
-  async function stashSubmitCorrection(r){
-    if(!STASH_CLOUD.client||!r?.learnTemplate||!r?.item)return false;
+
+  // Each manual correction stores both a number-masked 32x32 image and the complete 32x32 tile.
+  let LEARN_CACHE=[];
+  function refreshLearnCache(){
+    LEARN_CACHE=[...LEARN.map(e=>{const feature=stashFeatureDecode(e.data);if(!feature)return null;return{n:e.n,feature,at:e.at||0,shared:false}}),
+      ...STASH_CLOUD.templates.map(e=>{const feature=stashFeatureDecode(e.feature_data);if(!feature)return null;return{n:e.item_name,feature,at:0,shared:true}})].filter(Boolean);
+  }
+  refreshLearnCache();
+  function stashFind(maskedText,fullText,quantity){
+    const masked=stashFeatureDecode(maskedText),full=stashFeatureDecode(fullText),bestByName=new Map();
+    for(const e of LEARN_CACHE){
+      const query=e.feature.mode===1?full:masked;if(!query||query.size!==e.feature.size)continue;
+      const score=stashFeatureDistance(query,e.feature);if(!Number.isFinite(score)||score>=1e8)continue;
+      const key=stashNameKey(e.n),old=bestByName.get(key);
+      if(!old||score<old.score)bestByName.set(key,{n:e.n,score,learned:true,quantity:e.feature.quantity,mode:e.feature.mode});
+    }
+    return [...bestByName.values()].sort((a,b)=>a.score-b.score).slice(0,6);
+  }
+  async function stashSubmitCorrection(r,featureData,mode){
+    if(!STASH_CLOUD.client||!featureData||!r?.item)return false;
     if(!window.crypto?.subtle){stashCloudStatus('Wspólna baza: przeglądarka nie udostępnia bezpiecznego haszowania.','warn');return false}
     try{
-      const digest=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(r.learnTemplate));
+      const digest=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(featureData));
       const hash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');
       const {error}=await STASH_CLOUD.client.from('stash_corrections').insert({
-        item_name:String(r.item).trim().slice(0,120),feature_version:1,feature_data:r.learnTemplate,
-        feature_hash:hash,source:'github-pages-stash'
+        item_name:String(r.item).trim().slice(0,120),feature_version:1,feature_data:featureData,
+        feature_hash:hash,source:mode===1?'github-pages-stash-full32':'github-pages-stash-masked32'
       });
       if(error&&error.code!=='23505')throw error;
-      stashCloudStatus(error?'Ta poprawka już znajduje się we wspólnej bazie / kolejce.':'Poprawka wysłana do wspólnej kolejki. Pojawi się u wszystkich po zatwierdzeniu.','ok');
+      stashCloudStatus(error?'Ten wariant ikonki już znajduje się we wspólnej kolejce.':'Wariant ikonki wysłany do wspólnej kolejki. Pojawi się u wszystkich po zatwierdzeniu.','ok');
       return true;
     }catch(e){stashCloudStatus('Poprawka zapisana lokalnie, ale nie udało się wysłać jej online: '+(e?.message||e),'warn');return false}
   }
-
-  let LEARN_CACHE=[];
-  function refreshLearnCache(){LEARN_CACHE=[...LEARN.map(e=>({n:e.n,feature:stashFeatureDecode(e.data),at:e.at||0,shared:false})),...STASH_CLOUD.templates.map(e=>({n:e.item_name,feature:stashFeatureDecode(e.feature_data),at:0,shared:true}))].filter(e=>e.feature)}
-  refreshLearnCache();
-  function stashFind(featureText){
-    const feature=stashFeatureDecode(featureText);if(!feature)return[];const bestByName=new Map();
-    for(const e of LEARN_CACHE){const score=stashFeatureDistance(feature,e.feature);if(!Number.isFinite(score)||score>=1e8)continue;const old=bestByName.get(e.n);if(!old||score<old.score)bestByName.set(e.n,{n:e.n,score,learned:true})}
-    return [...bestByName.values()].sort((a,b)=>a.score-b.score).slice(0,6);
-  }
   function stashLearn(r){
-    if(!r?.learnTemplate||!r.item)return false;const feature=stashFeatureDecode(r.learnTemplate);if(!feature)return false;
-    let match=null,bd=1e9;for(let i=0;i<LEARN.length;i++){if(LEARN[i].n!==r.item)continue;const f=stashFeatureDecode(LEARN[i].data);const d=stashFeatureDistance(feature,f);if(d<bd){bd=d;match=i}}
-    const sample={n:r.item,data:r.learnTemplate,at:Date.now()};
-    if(match!==null&&bd<=5)LEARN[match]=sample;else LEARN.push(sample);
-    // Max. 8 przykładów na nazwę, 700 łącznie (bez przechowywania całych obrazów).
-    const grouped=new Map();for(const e of LEARN){const a=grouped.get(e.n)||[];a.push(e);grouped.set(e.n,a)}
-    LEARN=[...grouped.values()].flatMap(a=>a.sort((x,y)=>(y.at||0)-(x.at||0)).slice(0,8)).slice(-700);
-    refreshLearnCache();try{localStorage.setItem(LKEY,JSON.stringify(LEARN));stashSubmitCorrection(r).catch(()=>{});return true}catch{return false}
+    if(!r?.item||!r.learnTemplate||!r.learnTemplateFull)return false;
+    const q=Math.max(1,Number(r.count)||1),samples=[{data:stashFeatureSetMetadata(r.learnTemplate,q,0),mode:0},{data:stashFeatureSetMetadata(r.learnTemplateFull,q,1),mode:1}],itemKey=stashNameKey(r.item);
+    for(const sample of samples){
+      const feature=stashFeatureDecode(sample.data);if(!feature||feature.size!==32)continue;
+      let match=-1,bd=1e9;
+      for(let i=0;i<LEARN.length;i++){
+        if(stashNameKey(LEARN[i].n)!==itemKey)continue;
+        const old=stashFeatureDecode(LEARN[i].data);if(!old||old.mode!==sample.mode||old.size!==32)continue;
+        const d=stashFeatureDistance(feature,old);if(d<bd){bd=d;match=i}
+      }
+      const entry={n:r.item,data:sample.data,quantity:q,mode:sample.mode,at:Date.now()};
+      // Replace near-identical samples; preserve genuinely different stack-pile appearances.
+      const replaceThreshold=sample.mode===0?7:3.5;
+      if(match!==-1&&bd<=replaceThreshold)LEARN[match]=entry;else LEARN.push(entry);
+    }
+    const grouped=new Map();for(const e of LEARN){const k=stashNameKey(e.n),a=grouped.get(k)||[];a.push(e);grouped.set(k,a)}
+    LEARN=[...grouped.values()].flatMap(a=>{
+      const masked=a.filter(e=>stashFeatureDecode(e.data)?.mode===0).sort((x,y)=>(y.at||0)-(x.at||0)).slice(0,8);
+      const full=a.filter(e=>stashFeatureDecode(e.data)?.mode===1).sort((x,y)=>(y.at||0)-(x.at||0)).slice(0,10);
+      return [...masked,...full];
+    }).slice(-1600);
+    refreshLearnCache();
+    try{
+      localStorage.setItem(LKEY,JSON.stringify(LEARN));
+      stashSubmitCorrection(r,samples[0].data,0).catch(()=>{});
+      stashSubmitCorrection(r,samples[1].data,1).catch(()=>{});
+      return true;
+    }catch{return false}
   }
   function stashMergeCandidates(visual,learned){
-    const by=new Map();for(const c of [...(visual?.candidates||[]),...(learned||[])]){if(!c?.n)continue;const old=by.get(c.n);if(!old||c.score<old.score)by.set(c.n,{...c})}
+    const by=new Map();for(const c of [...(visual?.candidates||[]),...(learned||[])]){if(!c?.n)continue;const key=stashNameKey(c.n),old=by.get(key);if(!old||c.score<old.score)by.set(key,{...c})}
     const candidates=[...by.values()].sort((a,b)=>a.score-b.score).slice(0,6);return{...visual,n:candidates[0]?.n||visual?.n||null,score:candidates[0]?.score??visual?.score??1e9,candidates};
   }
   const GLK=Object.entries({'0':'.####.|##..##|##..##|##..##|##..##|##..##|##..##|.####.','1':'.##.|###.|.##.|.##.|.##.|.##.|.##.|####','2':'.####.|##..##|....##|...##.|..##..|.##...|##....|######','3':'.####.|##..##|....##|..###.|....##|....##|##..##|.####.','4':'....#.|...##.|..###.|.#.##.|#..##.|######|...##.|...##.','5':'.#####|.##...|.##...|.####.|....##|....##|##..##|.####.','6':'..###.|.##...|##....|#####.|##..##|##..##|##..##|.####.','7':'######|....##|...##.|...##.|..##..|..##..|.##...|.##...','8':'.####.|##..##|##..##|.####.|##..##|##..##|##..##|.####.','9':'.####.|##..##|##..##|##..##|.#####|....##|...##.|.###..',',':'##|##|##|#.'}).map(([c,t])=>({c,rows:t.split('|')}));
@@ -1216,17 +1284,18 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       for(let y=0;y<36;y++)for(let x=0;x<36;x++){const p=((y0+y)*W+x0+x)*4,q=(y*36+x)*3;px[q]=d[p];px[q+1]=d[p+1];px[q+2]=d[p+2]}
       for(let y=0;y<32;y++)for(let x=0;x<32;x++){const p=((sy+y)*W+sx+x)*4,o=(y*32+x)*4;im.data[o]=d[p];im.data[o+1]=d[p+1];im.data[o+2]=d[p+2];im.data[o+3]=255}
       stashApplyDigitMask(rd,mask);
-      const learnTemplate=stashFeatureEncode(px,mask),learned=stashFind(learnTemplate),visual=stashMatch(px,mask,lib),mt=stashMergeCandidates(visual,learned),hasNum=rd.s.length>0;
-      const learnBest=learned[0]||null,learnSecond=learned[1]||null,visualBest=visual.candidates?.[0]||null,visualSecond=visual.candidates?.find(x=>x.n!==visualBest?.n);
-      const learnedStrong=!!(learnBest&&learnBest.score<=18&&(!learnSecond||learnSecond.score-learnBest.score>=14));
-      const visualStrong=!!(visualBest&&visualBest.score<=24&&(!visualSecond||visualSecond.score-visualBest.score>=12));
+      const digits=rd.s.replace(/,/g,''),num=/^\d+$/.test(digits)?parseInt(digits,10):null,qty=num==null?1:num;
+      const learnTemplate=stashFeatureEncode(px,mask,qty,0),fullMask=new Uint8Array(36*36),learnTemplateFull=stashFeatureEncode(px,fullMask,qty,1);
+      const learned=stashFind(learnTemplate,learnTemplateFull,qty),visual=stashMatch(px,mask,lib),mt=stashMergeCandidates(visual,learned),hasNum=rd.s.length>0;
+      const learnBest=learned[0]||null,learnSecond=learned.find(x=>stashNameKey(x.n)!==stashNameKey(learnBest?.n)),visualBest=visual.candidates?.[0]||null,visualSecond=visual.candidates?.find(x=>stashNameKey(x.n)!==stashNameKey(visualBest?.n));
+      const learnedStrong=!!(learnBest&&learnBest.score<=18&&(!learnSecond||learnSecond.score-learnBest.score>=5));
+      const visualStrong=!!(visualBest&&(visualBest.score<=18|| (visualBest.score<=34&&(!visualSecond||visualSecond.score-visualBest.score>=8))));
       const chosen=learnedStrong?learnBest:(visualStrong?visualBest:null),good=!!chosen,best=chosen||mt.candidates?.[0]||null;
       if(!hasNum&&!(best&&best.score<=55)){skipped++;continue}
       tx.putImageData(im,0,0);
-      const digits=rd.s.replace(/,/g,''),num=/^\d+$/.test(digits)?parseInt(digits,10):null;
       const flags=[];if(!good)flags.push((mt.candidates||[]).some(x=>x.score<=85)?'potwierdź item':'nierozpoznany item');if(num==null)flags.push(hasNum?'nieczytelna liczba (odczyt: '+rd.s+')':'brak liczby');
       if(good)ok++;else low++;
-      STASH.rows.push({id,learnTemplate,thumb:tc.toDataURL(),item:good?chosen.n:'',count:num==null?1:num,flags,score:chosen?.score??best?.score??mt.score,candidates:(mt.candidates||[]).filter(x=>x.score<=85).slice(0,6)});
+      STASH.rows.push({id,learnTemplate,learnTemplateFull,thumb:tc.toDataURL(),item:good?chosen.n:'',count:qty,flags,score:chosen?.score??best?.score??mt.score,candidates:(mt.candidates||[]).filter(x=>x.score<=85).slice(0,6)});
     }
     msg.textContent=(file.name||'screen')+': wykryto '+slots.length+' slotów, baza ikon: '+iconNames+' itemów, pewnie rozpoznano '+ok+(low?', '+low+' itemów do potwierdzenia':'')+(skipped?', puste: '+skipped:'')+'. Liczby bez ostrzeżeń, jeśli odczytano pełną wartość.';
     stashDraw();stashCalc()}
@@ -1234,13 +1303,13 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     const el=document.getElementById('stashRows');
     if(!STASH.rows.length){el.innerHTML='';return}
     const ord=STASH.rows.map((r,i)=>i).sort((a,b)=>(STASH.rows[b].flags.length>0)-(STASH.rows[a].flags.length>0)||a-b);
-    el.innerHTML='<div class="stashLearningNote">Wzorce lokalne: <b>'+LEARN.length+'</b>. Zatwierdzone wzorce wspólne: <b>'+STASH_CLOUD.templates.length+'</b>. Ręczne poprawki zapisują się lokalnie i — po konfiguracji — trafiają do wspólnej kolejki. Nie są publikowane automatycznie.</div><div class="stashWrapT"><table class="stashTbl"><thead><tr><th></th><th>Item</th><th>Ilość</th><th></th><th></th></tr></thead><tbody>'+ord.map(i=>{const r=STASH.rows[i],alts=(r.candidates||[]).filter(c=>c.n&&c.n!==r.item).slice(0,5);return'<tr'+(r.flags.length?' class="warn"':'')+'><td><img src="'+r.thumb+'" alt=""></td><td><input class="nm" list="stashItems" data-i="'+i+'" value="'+esc(r.item)+'" placeholder="wybierz item…">'+(alts.length?'<div class="mini stashAltLabel">Możliwe alternatywy:</div><div class="stashAlternatives">'+alts.map(c=>'<button type="button" class="stashAlternative" data-alt-row="'+i+'" data-alt-name="'+esc(c.n)+'" title="Dopasowanie: '+Number(c.score||0).toFixed(1)+'">'+esc(c.n)+'</button>').join('')+'</div>':'')+'</td><td><input class="ct" type="number" min="0" data-c="'+i+'" value="'+r.count+'"></td><td class="mini">'+esc(r.flags.join(', '))+'</td><td><button class="ghost x" data-x="'+i+'" title="Usuń">✕</button></td></tr>'}).join('')+'</tbody></table></div>';
+    el.innerHTML='<div class="stashLearningNote">Wzorce lokalne: <b>'+LEARN.length+'</b>. Zatwierdzone wzorce wspólne: <b>'+STASH_CLOUD.templates.length+'</b>. Nowe wzorce obejmują cały obszar 32×32, łącznie z kształtem stosu. Różne wizualne formy są zapisywane jako osobne przykłady — nie zakładamy sztywnych progów ilości.</div><div class="stashWrapT"><table class="stashTbl"><thead><tr><th></th><th>Item</th><th>Ilość</th><th></th><th></th></tr></thead><tbody>'+ord.map(i=>{const r=STASH.rows[i],alts=(r.candidates||[]).filter(c=>c.n&&c.n!==r.item).slice(0,5);return'<tr'+(r.flags.length?' class="warn"':'')+'><td><img src="'+r.thumb+'" alt=""></td><td><input class="nm" list="stashItems" data-i="'+i+'" value="'+esc(r.item)+'" placeholder="wybierz item…">'+(alts.length?'<div class="mini stashAltLabel">Możliwe alternatywy:</div><div class="stashAlternatives">'+alts.map(c=>'<button type="button" class="stashAlternative" data-alt-row="'+i+'" data-alt-name="'+esc(c.n)+'" title="Dopasowanie: '+Number(c.score||0).toFixed(1)+'">'+esc(c.n)+'</button>').join('')+'</div>':'')+'</td><td><input class="ct" type="number" min="0" data-c="'+i+'" value="'+r.count+'"></td><td class="mini">'+esc(r.flags.join(', '))+'</td><td><button class="ghost x" data-x="'+i+'" title="Usuń">✕</button></td></tr>'}).join('')+'</tbody></table></div>';
     el.querySelectorAll('[data-i]').forEach(i=>{
       i.addEventListener('input',()=>{const v=i.value.trim();if(v.length<2)return;clearTimeout(stashSearchT);stashSearchT=setTimeout(()=>searchRemoteItems(v),300)});
       i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.i],v=i.value.trim(),all=[...LOCAL.items.keys(),...itemCatalog,...remoteItems],hit=all.find(n=>n.toLowerCase()===v.toLowerCase());r.item=hit||v;r.flags=r.flags.filter(f=>!/item/.test(f));if(hit||!v){stashLearn(r);setTimeout(()=>{stashDraw();stashCalc()},0)}else canonItem(v).then(c=>{r.item=c;stashLearn(r);stashDraw();stashCalc()})});
     });
     el.querySelectorAll('[data-alt-row]').forEach(b=>b.addEventListener('click',()=>{const r=STASH.rows[+b.dataset.altRow];r.item=b.dataset.altName;r.flags=r.flags.filter(f=>!/item/i.test(f));stashLearn(r);stashDraw();stashCalc()}));
-    el.querySelectorAll('[data-c]').forEach(i=>i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.c];r.count=Math.max(0,parseInt(i.value,10)||0);r.flags=r.flags.filter(f=>!/liczb/.test(f));setTimeout(()=>{stashDraw();stashCalc()},0)}));
+    el.querySelectorAll('[data-c]').forEach(i=>i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.c];r.count=Math.max(0,parseInt(i.value,10)||0);r.learnTemplate=stashFeatureSetMetadata(r.learnTemplate,r.count,0);r.learnTemplateFull=stashFeatureSetMetadata(r.learnTemplateFull,r.count,1);r.flags=r.flags.filter(f=>!/liczb/.test(f));if(r.item)stashLearn(r);setTimeout(()=>{stashDraw();stashCalc()},0)}));
     el.querySelectorAll('[data-x]').forEach(b=>b.addEventListener('click',()=>{STASH.rows.splice(+b.dataset.x,1);stashDraw();stashCalc()}))}
   let stashSeq=0,stashSearchT=null;
   async function stashCalc(){
