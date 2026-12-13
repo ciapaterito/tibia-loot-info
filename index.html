@@ -285,7 +285,12 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
   const creatureSet=()=>{if(_cs&&_csN===creatureMeta.size)return _cs;_cs=new Set();for(const[n,m]of creatureMeta){_cs.add(n.toLowerCase());if(m.plural)_cs.add(m.plural.toLowerCase())}_csN=creatureMeta.size;return _cs};
   const isCreatureName=n=>creatureSet().has(String(n).trim().toLowerCase())&&!LOCAL.items?.has(String(n).trim());
   const nonItem=n=>{const t=String(n||'').trim(),l=t.toLowerCase();if(junkItem(t))return true;if(/^(category|file|template|talk|user|help|special|forum|blog):/i.test(t)||/^(list of|loot statistics|hunting places)/i.test(t))return true;if(LOCAL.items?.has(t))return false;return creatureSet().has(l)||!!LOCAL.npcNames?.has(l)};
-  async function dropNonItems(titles){try{const d=await apiJson(F+'/api.php?action=query&format=json&origin=*&prop=categories&cllimit=max&redirects=1&titles='+encodeURIComponent(titles.join('|')),8000,1),bad=new Set();for(const p of Object.values(d?.query?.pages||{}))if((p.categories||[]).some(c=>/\b(creatures?|bosses|boss|monsters?|npcs?|locations?|cities|quests?|spells?|achievements?|mounts|outfits|hunting places|houses?)\b/i.test(c.title)))bad.add(p.title);return titles.filter(t=>!bad.has(t))}catch{return titles}}
+  // Odrzucaj tylko strony należące do kategorii typów encji. Nie używaj
+  // dopasowania pojedynczego słowa: np. „Creature Products” i „Boss Loot”
+  // to prawidłowe kategorie itemów, a nie strony potworów lub bossów.
+  const NON_ITEM_CATEGORIES=new Set(['creature','creatures','boss','bosses','monster','monsters','npc','npcs','location','locations','city','cities','quest','quests','spell','spells','achievement','achievements','mount','mounts','outfit','outfits','hunting place','hunting places','house','houses']);
+  function isNonItemCategory(title){const name=String(title||'').replace(/^category:/i,'').replace(/_/g,' ').trim().toLowerCase();return NON_ITEM_CATEGORIES.has(name)}
+  async function dropNonItems(titles){try{const d=await apiJson(F+'/api.php?action=query&format=json&origin=*&prop=categories&cllimit=max&redirects=1&titles='+encodeURIComponent(titles.join('|')),8000,1),bad=new Set();for(const p of Object.values(d?.query?.pages||{}))if((p.categories||[]).some(c=>isNonItemCategory(c.title)))bad.add(p.title);return titles.filter(t=>!bad.has(t))}catch{return titles}}
   function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
   function num(v){if(v===null||v===undefined||v==='')return null;if(typeof v==='number')return Number.isFinite(v)?v:null;let s=String(v).trim().replace(/\s/g,'').replace(/[^\d,.-]/g,'');if(!s)return null;const neg=s.startsWith('-');s=s.replace(/-/g,'');const c=(s.match(/,/g)||[]).length,d=(s.match(/\./g)||[]).length;if(c&&d){const last=Math.max(s.lastIndexOf(','),s.lastIndexOf('.'));const frac=s.length-last-1;s=frac<=2?s.slice(0,last).replace(/[.,]/g,'')+'.'+s.slice(last+1):s.replace(/[.,]/g,'')}else if(c){const p=s.split(',');s=p.length>2||p[1].length===3?p.join(''):p.join('.')}else if(d){const p=s.split('.');s=p.length>2||p[1].length===3?p.join(''):s}const n=Number((neg?'-':'')+s);return Number.isFinite(n)?n:null}
   function slug(n){return encodeURIComponent(String(n).trim().replace(/\s+/g,'_'))}
@@ -417,6 +422,37 @@ function getItem(name){
   })();
   itemJobs.set(name,job);return job}
 let remoteItems=[],remoteT=null;
+  function renderStashItemOptions(){
+    const el=document.getElementById('stashItems');if(!el)return;
+    const names=[...new Set([...(LOCAL.items?.keys()||[]),...itemCatalog,...remoteItems])].filter(n=>!junkItem(n)&&!nonItem(n)).sort((a,b)=>a.localeCompare(b));
+    el.innerHTML=names.map(n=>'<option value="'+esc(n)+'">').join('');
+  }
+  async function searchRemoteItems(query){
+    const s=String(query||'').trim();if(s.length<2)return[];
+    try{
+      // Srwhat=title przeszukuje tytuły niezależnie od tego, czy fraza
+      // występuje na początku, w środku, czy na końcu nazwy itemu.
+      const url=F+'/api.php?action=query&list=search&format=json&origin=*&srnamespace=0&srwhat=title&srlimit=100&srsearch='+encodeURIComponent(s);
+      const d=await apiJson(url,8000,1);
+      let titles=(d?.query?.search||[]).map(x=>String(x?.title||'').trim()).filter(Boolean);
+      let found=await dropNonItems([...new Set(titles)].filter(x=>!nonItem(x)));
+      if(!found.length){
+        const od=await apiJson(F+'/api.php?action=opensearch&format=json&origin=*&namespace=0&limit=30&search='+encodeURIComponent(s),8000,1);
+        found=await dropNonItems((od?.[1]||[]).filter(x=>x&&!nonItem(x)));
+      }
+      if(found.length){
+        const before=remoteItems.length;
+        remoteItems=[...new Set([...remoteItems,...found])].slice(-1200);
+        if(remoteItems.length!==before){
+          // Zdalnie znalezione itemy mają być dostępne również w ręcznym wyborze
+          // Stasha i przy budowaniu biblioteki ikon dla kolejnych screenów.
+          if(typeof STASH!=='undefined')STASH.libP=null;
+          renderStashItemOptions();
+        }
+      }
+      return found;
+    }catch{return[]}
+  }
 async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,...remoteItems].find(x=>x.toLowerCase()===n.toLowerCase());if(hit)return hit;try{const d=await apiJson(F+'/api.php?action=opensearch&format=json&origin=*&namespace=0&limit=8&search='+encodeURIComponent(n),8000,1);const t=(d?.[1]||[]).find(x=>String(x).toLowerCase()===n.toLowerCase());if(t)return t}catch{}return n}
   function fuzzy(q,n){q=q.toLowerCase().trim();n=n.toLowerCase();if(n===q)return 1000;if(n.startsWith(q))return 900-q.length;const parts=q.split(/\s+/).filter(Boolean);let score=0;for(const p of parts){const i=n.indexOf(p);if(i<0)return-1;score+=200-p.length-i*.15}return score}
   function fuzzyAny(q,n,type){const q2=q.replace(/(\w{3,})s\b/gi,'$1'),alt=type==='mob'?creatureMeta.get(n)?.plural:'';return Math.max(fuzzy(q,n),q2!==q?fuzzy(q2,n):-1,alt?fuzzy(q,alt):-1)}
@@ -424,28 +460,14 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   function showSuggestions(inputId,boxId,catalog,type){const q=document.getElementById(inputId)?.value.trim()||'',box=document.getElementById(boxId);if(!box)return;if(!q){box.style.display='none';return}const a=suggestions(q,catalog,type);box.innerHTML=a.map(x=>'<div class="suggestion" data-suggest="'+encodeURIComponent(x.n)+'" data-custom="'+(x.custom?'1':'0')+'">'+imgTag(type,x.n,'suggestionThumb')+'<div><b>'+esc(x.n)+'</b><div class="mini">'+(x.custom?'spróbuj jako pełną nazwę':type==='item'?'sprawdź cenę NPC':'dodaj do listy')+'</div></div></div>').join('');box.style.display=a.length?'block':'none';box.firstElementChild?.classList.add('active');box.querySelectorAll('[data-suggest]').forEach(b=>b.addEventListener('click',()=>{const n=decodeURIComponent(b.dataset.suggest);box.style.display='none';document.getElementById(inputId).value='';type==='mob'?addMob(n):showPrice(n)}))}
   function showCreatureSuggestions(q){showSuggestions('mobSearch','mobSuggestions',creatureCatalog,'mob')}
   function showItemSuggestions(q){
-    const cat=()=>[...itemCatalog,...remoteItems].filter(x=>!nonItem(x));
+    const cat=()=>[...new Set([...itemCatalog,...remoteItems])].filter(x=>!nonItem(x));
     showSuggestions('itemSearch','itemSuggestions',cat(),'item');
     clearTimeout(remoteT);
     const s=String(q||'').trim();if(s.length<2)return;
     remoteT=setTimeout(async()=>{
-      try{
-        // OpenSearch podpowiada głównie nazwy zaczynające się od wpisanego tekstu.
-        // Szukaj więc także słowa wewnątrz tytułu, np. „Timira” -> „Piece of Timira's Sensors”.
-        const url=F+'/api.php?action=query&list=search&format=json&origin=*&srnamespace=0&srlimit=30&srsearch='+encodeURIComponent('intitle:'+s);
-        const d=await apiJson(url,8000,1);
-        let titles=(d?.query?.search||[]).map(x=>String(x?.title||'').trim()).filter(Boolean);
-        let t=await dropNonItems([...new Set(titles)].filter(x=>!nonItem(x)));
-        // Zostaw OpenSearch jako dodatkowy fallback dla tytułów, których search API nie zwróci.
-        if(!t.length){
-          const od=await apiJson(F+'/api.php?action=opensearch&format=json&origin=*&namespace=0&limit=15&search='+encodeURIComponent(s),8000,1);
-          t=await dropNonItems((od?.[1]||[]).filter(x=>x&&!nonItem(x)));
-        }
-        if(t.length){
-          remoteItems=[...new Set([...remoteItems,...t])].slice(-600);
-          if(document.getElementById('itemSearch').value.trim()===s)showSuggestions('itemSearch','itemSuggestions',cat(),'item');
-        }
-      }catch{}
+      const found=await searchRemoteItems(s);
+      if(found.length&&document.getElementById('itemSearch').value.trim()===s)
+        showSuggestions('itemSearch','itemSuggestions',cat(),'item');
     },250);
   }
   function mobCard(m,i){return'<span class="modernMobChip">'+imgTag('mob',m.name,'')+'<span class="chipName">'+esc(m.name)+'</span>'+(m.loading?'<span class="mini">…</span>':m.error?'<span class="mini bad" title="'+esc(m.error)+'">!</span>':'')+'<button data-remove-mob="'+i+'" title="Usuń">×</button></span>'}
@@ -687,7 +709,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const activeLoot=state.mobs.flatMap(m=>(state.creatures.get(m.name)?.loot||[]).map(x=>x.item));
       const cachedNames=Object.keys(imageCache).filter(k=>k.startsWith('item:')).map(k=>k.slice(5));
       const learnedNames=LEARN.map(x=>x.n).filter(Boolean);
-      const names=[...new Set([...activeLoot,...recent(),...LOCAL.items.keys(),...itemCatalog,...cachedNames,...learnedNames])].filter(n=>!junkItem(n));
+      const names=[...new Set([...activeLoot,...recent(),...LOCAL.items.keys(),...itemCatalog,...remoteItems,...cachedNames,...learnedNames])].filter(n=>!junkItem(n));
       await stashImageFallbacks(names);
       const urlsFor=n=>[LOCAL.items?.get(n)?.img,imageCache[imageKey('item',n)],stashExtraImages.get(n)].filter((u,i,a)=>validImg(u)&&a.indexOf(u)===i);
       const list=names.map(n=>[n,urlsFor(n)]).filter(([,urls])=>urls.length),lib=[];let k=0,done=0;
@@ -806,10 +828,13 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     if(!STASH.rows.length){el.innerHTML='';return}
     const ord=STASH.rows.map((r,i)=>i).sort((a,b)=>(STASH.rows[b].flags.length>0)-(STASH.rows[a].flags.length>0)||a-b);
     el.innerHTML='<div class="stashWrapT"><table class="stashTbl"><thead><tr><th></th><th>Item</th><th>Ilość</th><th></th><th></th></tr></thead><tbody>'+ord.map(i=>{const r=STASH.rows[i];return'<tr'+(r.flags.length?' class="warn"':'')+'><td><img src="'+r.thumb+'" alt=""></td><td><input class="nm" list="stashItems" data-i="'+i+'" value="'+esc(r.item)+'" placeholder="wybierz item…"></td><td><input class="ct" type="number" min="0" data-c="'+i+'" value="'+r.count+'"></td><td class="mini">'+esc(r.flags.join(', '))+'</td><td><button class="ghost x" data-x="'+i+'" title="Usuń">✕</button></td></tr>'}).join('')+'</tbody></table></div>';
-    el.querySelectorAll('[data-i]').forEach(i=>i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.i],v=i.value.trim(),hit=[...LOCAL.items.keys()].find(n=>n.toLowerCase()===v.toLowerCase());r.item=hit||v;r.flags=r.flags.filter(f=>!/item/.test(f));if(hit||!v){stashLearn(r);setTimeout(()=>{stashDraw();stashCalc()},0)}else canonItem(v).then(c=>{r.item=c;stashLearn(r);stashDraw();stashCalc()})}));
+    el.querySelectorAll('[data-i]').forEach(i=>{
+      i.addEventListener('input',()=>{const v=i.value.trim();if(v.length<2)return;clearTimeout(stashSearchT);stashSearchT=setTimeout(()=>searchRemoteItems(v),300)});
+      i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.i],v=i.value.trim(),all=[...LOCAL.items.keys(),...itemCatalog,...remoteItems],hit=all.find(n=>n.toLowerCase()===v.toLowerCase());r.item=hit||v;r.flags=r.flags.filter(f=>!/item/.test(f));if(hit||!v){stashLearn(r);setTimeout(()=>{stashDraw();stashCalc()},0)}else canonItem(v).then(c=>{r.item=c;stashLearn(r);stashDraw();stashCalc()})});
+    });
     el.querySelectorAll('[data-c]').forEach(i=>i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.c];r.count=Math.max(0,parseInt(i.value,10)||0);r.flags=r.flags.filter(f=>!/liczb/.test(f));setTimeout(()=>{stashDraw();stashCalc()},0)}));
     el.querySelectorAll('[data-x]').forEach(b=>b.addEventListener('click',()=>{STASH.rows.splice(+b.dataset.x,1);stashDraw();stashCalc()}))}
-  let stashSeq=0;
+  let stashSeq=0,stashSearchT=null;
   async function stashCalc(){
     const out=document.getElementById('stashResult'),my=++stashSeq,m=new Map();
     for(const r of STASH.rows)if(r.item&&r.count>0&&!/(^|\s)coins?$/i.test(r.item))m.set(r.item,Math.max(m.get(r.item)||0,r.count));
@@ -829,7 +854,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   document.getElementById('stashCity').innerHTML=document.getElementById('lootCity').innerHTML;document.getElementById('stashCity').addEventListener('change',stashCalc);
   document.getElementById('stashCalc').addEventListener('click',stashCalc);
   document.getElementById('stashClear').addEventListener('click',()=>{STASH.rows=[];stashDraw();document.getElementById('stashResult').innerHTML='';document.getElementById('stashMsg').textContent=''});
-  loadLocalItems().then(m=>{document.getElementById('stashItems').innerHTML=[...m.keys()].sort().map(n=>'<option value="'+esc(n)+'">').join('')});
+  loadLocalItems().then(()=>renderStashItemOptions());
   drawRecent();
   loadCreatureCatalog().then(ok=>{if(!ok)setStatus('TibiaData v4 niedostępne • używam bazy lokalnej','warn');restoreState()});
 })();
