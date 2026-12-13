@@ -280,7 +280,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
   let creatureCatalog=[],cacheFresh=false;
   function rebuildCreatureCatalog(){const by=new Map(),sc=(n,k)=>(slugKey(n)===k?0:1000)+n.length,add=(n,r)=>{const k=r||slugKey(n),cur=by.get(k);if(!cur||sc(n,k)<sc(cur,k))by.set(k,n)};for(const[n,m]of creatureMeta)add(n,m.race);creatureCatalog=[...by.values()].sort((a,b)=>a.localeCompare(b))}
   let itemCatalog=[];
-  const junkItem=n=>{n=String(n||'').trim();return !n||(/^\d/.test(n)&&/\?$/.test(n))||/^[\d\s\-–?]+$/.test(n)||/&#?\w+;/.test(n)||/ Weapons$/i.test(n)||/ and /i.test(n)};
+  const junkItem=n=>{n=String(n||'').trim();return !n||(/^\d/.test(n)&&/\?$/.test(n))||/^[\d\s\-–?]+$/.test(n)||/&#?\w+;/.test(n)||/ Weapons$/i.test(n)};
   let _cs=null,_csN=-1;
   const creatureSet=()=>{if(_cs&&_csN===creatureMeta.size)return _cs;_cs=new Set();for(const[n,m]of creatureMeta){_cs.add(n.toLowerCase());if(m.plural)_cs.add(m.plural.toLowerCase())}_csN=creatureMeta.size;return _cs};
   const isCreatureName=n=>creatureSet().has(String(n).trim().toLowerCase())&&!LOCAL.items?.has(String(n).trim());
@@ -339,8 +339,14 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
   function __tibiaImgError(el){const u=el.getAttribute('src');if(!u||u===PH)return;badUrls.add(u);const[t,n]=splitImg(el.dataset.img);el.src=PH;if(n){const k=imageKey(t,n);if(imageCache[k]===u)delete imageCache[k];queueImage(t,n)}}
   window.__tibiaImgError=__tibiaImgError;
   let hyT=null;new MutationObserver(()=>{clearTimeout(hyT);hyT=setTimeout(hydrateImages,60)}).observe(document.body,{childList:true,subtree:true});
-  const ITEM_KEY='tibiaLootInfoItemsV65',itemStore={},itemJobs=new Map();let itemSaveT=null;
-  try{const x=JSON.parse(localStorage.getItem(ITEM_KEY)||'{}');for(const[k,v]of Object.entries(x))if(Date.now()-v.ts<7*864e5)itemStore[k]=v}catch{}
+  const ITEM_KEY='tibiaLootInfoItemsV66',itemStore={},itemJobs=new Map();let itemSaveT=null;
+  try{
+    const legacy=JSON.parse(localStorage.getItem('tibiaLootInfoItemsV65')||'{}');
+    const current=JSON.parse(localStorage.getItem(ITEM_KEY)||'{}');
+    // Zachowaj stare poprawne wpisy, ale odrzuć stare puste wyniki, które blokowały ponowne sprawdzenie NPC.
+    for(const[k,v]of Object.entries(legacy))if(Date.now()-v.ts<7*864e5&&v.sellers?.length)itemStore[k]=v;
+    for(const[k,v]of Object.entries(current))if(Date.now()-v.ts<7*864e5&&(v.sellers?.length||Date.now()-v.ts<60*60*1000))itemStore[k]=v;
+  }catch{}
   function saveItems(){clearTimeout(itemSaveT);itemSaveT=setTimeout(()=>{try{localStorage.setItem(ITEM_KEY,JSON.stringify(itemStore))}catch{}},800)}
   function normalizeV4Loot(row){
     if(typeof row==='string'){
@@ -359,7 +365,32 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
   function saveCreatures(){clearTimeout(crT);crT=setTimeout(()=>{try{Object.keys(creatureStore).sort((a,b)=>creatureStore[b].ts-creatureStore[a].ts).slice(60).forEach(k=>delete creatureStore[k]);localStorage.setItem(CR_KEY,JSON.stringify(creatureStore))}catch{}},500)}
   async function getCreature(name){if(state.creatures.has(name))return state.creatures.get(name);const lc=await localCreature(name);if(lc){state.creatures.set(name,lc);return lc}const hit=creatureStore[name];if(hit){const d={...hit.d,loot:hit.d.loot.map(item=>({item,expected:null}))};state.creatures.set(name,d);return d}let d=null,err=null,wl=[];[d,wl]=await Promise.all([fetchCreature(name).catch(e=>{err=e;return null}),wikiLoot(name).catch(()=>[])]);if(!d&&!wl.length)throw err||new Error('Brak danych');d=d||{name,race:null,source:'TibiaWiki',imageUrl:'',loot:[]};const seen=new Set(d.loot.map(l=>l.item.toLowerCase()));let added=0;for(const l of wl)if(!seen.has(l.item.toLowerCase())){seen.add(l.item.toLowerCase());d.loot.push(l);added++}if(added&&d.source==='TibiaData v4')d.source='TibiaData v4 + TibiaWiki';state.creatures.set(name,d);if(/^TibiaData/.test(d.source)){creatureStore[name]={ts:Date.now(),d:{name:d.name,race:d.race,source:d.source,imageUrl:d.imageUrl,loot:d.loot.map(l=>l.item)}};saveCreatures()}return d}
   function sellerRowsFromObject(d){const out=[];const seen=new WeakSet();const add=(x)=>{if(x==null)return;if(Array.isArray(x)){x.forEach(add);return}if(typeof x==='string'){x.split(',').map(s=>cleanNpc(s.replace(/:.*$/,''))).filter(Boolean).forEach(n=>out.push({name:n,city:null,price:null}));return}if(typeof x!=='object')return;const name=cleanNpc(x.name??x.npc??x.npcName??x.npc_title??x.npcTitle??'');if(name)out.push({name,city:String(x.city??x.location??x.town??x.npc_city??'')||null,price:num(x.price??x.sellPrice??x.value??x.npcValue??x.value_sell)});};const walk=(x,d=0)=>{if(!x||typeof x!=='object'||d>6||seen.has(x))return;seen.add(x);if(Array.isArray(x)){x.forEach(v=>walk(v,d+1));return}for(const [k,v] of Object.entries(x)){if(/sell|buyer|seller|offer/i.test(k))add(v);if(v&&typeof v==='object')walk(v,d+1)}};walk(d);return out}
-async function fandomItemData(name){const d=await apiJson(F+'/api.php?action=parse&origin=*&format=json&prop=text&redirects=1&disableeditsection=1&disablelimitreport=1&disabletoc=1&page='+slug(name),15000);const html=d?.parse?.text?.['*']||d?.parse?.text||'';if(!html)return null;const doc=new DOMParser().parseFromString(html,'text/html'),T=x=>(x?.textContent||'').replace(/\s+/g,' ').trim(),found=[];let head='';for(const el of doc.querySelectorAll('h2,h3,h4,table')){if(el.tagName!=='TABLE'){head=T(el);continue}const hr=[...(el.querySelector('thead tr')||el.querySelector('tr'))?.children||[]].map(x=>T(x).toLowerCase());const ni=hr.findIndex(x=>/npc|seller|buyer/.test(x)),pi=hr.findIndex(x=>/price|value|gold/.test(x)),ci=hr.findIndex(x=>/location|city|town/.test(x));if(ni<0||pi<0)continue;const ctx=T(el.querySelector('caption'))+' '+head,kind=/sell/i.test(ctx)?'sell':/buy/i.test(ctx)?'buy':'?';for(const tr of el.querySelectorAll('tr')){const c=[...tr.children];if(!c.length||c.every(x=>x.tagName==='TH'))continue;const tc=c.map(T),link=c[ni]?.querySelector('a[href],a[title]');let n=cleanNpc(link?.getAttribute('title')||'');if(!n&&link){const m=(link.getAttribute('href')||'').match(/\/wiki\/([^?#]+)/i);if(m)n=cleanNpc(decodeURIComponent(m[1]).replace(/_/g,' '))}if(!n)n=cleanNpc(tc[ni]||'');if(n&&!/^(npc|seller|buyer)$/i.test(n))found.push({kind,name:n,city:ci>=0?tc[ci]||null:null,price:num(tc[pi])})}}const pick=found.some(x=>x.kind==='sell')?found.filter(x=>x.kind==='sell'):found.filter(x=>x.kind!=='buy');return{sellers:pick.map(({name,city,price})=>({name,city,price,url:npcUrl(name)})),imageUrl:''}}
+async function fandomItemData(name){
+    const d=await apiJson(F+'/api.php?action=parse&origin=*&format=json&prop=text&redirects=1&disableeditsection=1&disablelimitreport=1&disabletoc=1&page='+slug(name),15000);
+    const html=d?.parse?.text?.['*']||d?.parse?.text||'';if(!html)return null;
+    const doc=new DOMParser().parseFromString(html,'text/html'),T=x=>(x?.textContent||'').replace(/\s+/g,' ').trim(),found=[];let head='';
+    for(const el of doc.querySelectorAll('h2,h3,h4,table')){
+      if(el.tagName!=='TABLE'){head=T(el);continue}
+      const hr=[...(el.querySelector('thead tr')||el.querySelector('tr'))?.children||[]].map(x=>T(x).toLowerCase());
+      const ni=hr.findIndex(x=>/npc|seller|buyer|bought by|sold to/.test(x)),pi=hr.findIndex(x=>/price|value|gold|\bgp\b/.test(x)),ci=hr.findIndex(x=>/location|city|town/.test(x));
+      if(ni<0||pi<0)continue;
+      const ctx=(T(el.querySelector('caption'))+' '+head).replace(/\s+/g,' ');
+      // TibiaWiki opisuje tę samą transakcję jako „Sell To” albo „Bought By”.
+      // Z kolei „Buy From” / „Sold By” oznacza NPC sprzedającego item graczowi.
+      const kind=/\b(?:sell\s+to|sold\s+to|bought\s+by|buys?\s+from\s+players)\b/i.test(ctx)?'sell':
+        /\b(?:buy\s+from|sold\s+by|bought\s+from)\b/i.test(ctx)?'buy':
+        /\bsell\b/i.test(ctx)?'sell':/\bbuy\b/i.test(ctx)?'buy':'?';
+      for(const tr of el.querySelectorAll('tr')){
+        const c=[...tr.children];if(!c.length||c.every(x=>x.tagName==='TH'))continue;
+        const tc=c.map(T),link=c[ni]?.querySelector('a[href],a[title]');let n=cleanNpc(link?.getAttribute('title')||'');
+        if(!n&&link){const m=(link.getAttribute('href')||'').match(/\/wiki\/([^?#]+)/i);if(m)n=cleanNpc(decodeURIComponent(m[1]).replace(/_/g,' '))}
+        if(!n)n=cleanNpc(tc[ni]||'');
+        if(n&&!/^(npc|seller|buyer|bought by|sold to)$/i.test(n))found.push({kind,name:n,city:ci>=0?tc[ci]||null:null,price:num(tc[pi])});
+      }
+    }
+    const pick=found.some(x=>x.kind==='sell')?found.filter(x=>x.kind==='sell'):found.filter(x=>x.kind!=='buy');
+    return{sellers:pick.map(({name,city,price})=>({name,city,price,url:npcUrl(name)})),imageUrl:''};
+  }
 function mergeSellers(a,b){const m=new Map();for(const s of[...a,...b]){if(!s?.name)continue;const n=cleanNpc(s.name),k=n.toLowerCase(),o=m.get(k);m.set(k,{name:n,city:s.city||o?.city||null,price:s.price??o?.price??null})}return[...m.values()]}
 function finishItem(d){const ps=d.sellers.map(s=>s.price).filter(p=>p!=null);d.sellPrice=ps.length?Math.max(...ps):null;return d}
 function getItem(name){
@@ -368,12 +399,19 @@ function getItem(name){
   if(itemJobs.has(name))return itemJobs.get(name);
   const job=(async()=>{
     await loadLocalItems();
-    const loc=LOCAL.items?.get(name);
-    if(loc&&loc.sellers){const d=finishItem({name,sellers:mergeSellers(loc.sellers,[]),imageUrl:''});d._full=true;state.items.set(name,d);itemJobs.delete(name);return d}
+    const loc=LOCAL.items?.get(name),localSellers=loc?.sellers||[];
+    // Pusta lista z lokalnego pliku nie oznacza, że item nie ma kupca — sprawdź wiki.
+    if(localSellers.some(s=>s.price!=null)){
+      const d=finishItem({name,sellers:mergeSellers(localSellers,[]),imageUrl:loc?.img||''});
+      d._full=true;state.items.set(name,d);itemJobs.delete(name);return d;
+    }
     const cached=itemStore[name];
-    const d=state.items.get(name)||finishItem({name,sellers:mergeSellers([],cached?.sellers||[]),imageUrl:''});
+    const d=state.items.get(name)||finishItem({name,sellers:mergeSellers(localSellers,cached?.sellers||[]),imageUrl:loc?.img||''});
     state.items.set(name,d);
-    if(cached){d._full=true;itemJobs.delete(name);return d}
+    // Dodatnie cache zachowujemy przez tydzień; puste wyniki tylko przez godzinę.
+    if(cached&&(cached.sellers?.length||Date.now()-cached.ts<60*60*1000)){
+      d._full=true;itemJobs.delete(name);return d;
+    }
     try{const fd=await fandomItemData(name);if(fd){d.sellers=mergeSellers(d.sellers,fd.sellers);finishItem(d);itemStore[name]={ts:Date.now(),sellers:d.sellers};saveItems()}}catch{}
     d._full=true;itemJobs.delete(name);return d;
   })();
@@ -567,11 +605,30 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     const L=idx.length,ord=Array.from({length:L},(_,i)=>i);let r=L*2654435761>>>0;
     for(let i=L-1;i>0;i--){r=(Math.imul(r,1664525)+1013904223)>>>0;const j=r%(i+1);const t=ord[i];ord[i]=ord[j];ord[j]=t}
     return{n,img,f:fi,idx:Uint16Array.from(ord,i=>idx[i]),rgb:Uint8Array.from(ord.flatMap(i=>[rgb[i*3],rgb[i*3+1],rgb[i*3+2]])),key}}
+  async function stashImageFallbacks(names){
+    const missing=names.filter(n=>!validImg(LOCAL.items?.get(n)?.img)&&!validImg(imageCache[imageKey('item',n)]));
+    const batches=[];for(let i=0;i<missing.length;i+=24)batches.push(missing.slice(i,i+24));
+    for(let i=0;i<batches.length;i+=4){
+      await Promise.all(batches.slice(i,i+4).map(async part=>{
+        const titles=part.flatMap(n=>['gif','png'].map(ext=>'File:'+n+'.'+ext));
+        try{
+          const d=await apiJson(F+'/api.php?action=query&format=json&origin=*&redirects=1&prop=imageinfo&iiprop=url&titles='+encodeURIComponent(titles.join('|')),12000,1);
+          const norm=new Map((d?.query?.normalized||[]).map(x=>[x.from,x.to])),red=new Map((d?.query?.redirects||[]).map(x=>[x.from,x.to])),found={};
+          for(const pg of Object.values(d?.query?.pages||{}))if(pg.imageinfo?.[0]?.url)found[pg.title]=pg.imageinfo[0].url;
+          for(const n of part){let url='';for(const ext of['gif','png']){let t='File:'+n+'.'+ext;t=norm.get(t)||t;t=red.get(t)||t;if(found[t]){url=found[t];break}}if(url)imageCache[imageKey('item',n)]=url}
+        }catch{}
+      }));
+    }
+    if(missing.length)saveImageCache();
+  }
   function stashLib(){
     if(STASH.libP)return STASH.libP;
     return STASH.libP=(async()=>{
       await loadLocalItems();
-      const list=[...LOCAL.items].filter(([n,o])=>o.img&&!junkItem(n)),lib=[],cv=document.createElement('canvas');cv.width=cv.height=32;const cx=cv.getContext('2d',{willReadFrequently:true});let k=0,done=0;
+      const activeLoot=state.mobs.flatMap(m=>(state.creatures.get(m.name)?.loot||[]).map(x=>x.item));
+      const names=[...new Set([...activeLoot,...recent(),...LOCAL.items.keys(),...itemCatalog])].filter(n=>!junkItem(n));
+      await stashImageFallbacks(names);
+      const list=names.map(n=>[n,{img:LOCAL.items?.get(n)?.img||imageCache[imageKey('item',n)]||''}]).filter(([n,o])=>o.img&&validImg(o.img)),lib=[],cv=document.createElement('canvas');cv.width=cv.height=32;const cx=cv.getContext('2d',{willReadFrequently:true});let k=0,done=0;
       await Promise.all(Array.from({length:16},async()=>{while(k<list.length){const[n,o]=list[k++];const seen=new Set();let ok=false;
         const fr=await itemFrames(o.img,cx);if(fr&&fr.length){fr.forEach((d,fi)=>{const e=stashEntry(n,o.img,d,seen,fi);if(e)lib.push(e)});ok=true}
         if(!ok){try{const im=await loadImg(o.img);if(im.naturalWidth===32&&im.naturalHeight===32){cx.clearRect(0,0,32,32);cx.drawImage(im,0,0);const e=stashEntry(n,o.img,cx.getImageData(0,0,32,32).data,seen,0);if(e)lib.push(e)}}catch{}}
