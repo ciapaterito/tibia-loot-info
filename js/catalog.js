@@ -50,7 +50,7 @@ function approvedTemplates(rows,decode){
     const key=row.feature_data.trim();
     const f=decode(key);
     if(f?.size!==32||f.mode>1||!f.valid.some(Boolean))continue;
-    if(valid.has(key)&&valid.get(key).item_name!==row.item_name)conflicts.add(key);
+    if(valid.has(key)&&valid.get(key).item_name.trim().toLowerCase()!==row.item_name.trim().toLowerCase())conflicts.add(key);
     valid.set(key,row);
   }
   for(const key of conflicts)valid.delete(key);
