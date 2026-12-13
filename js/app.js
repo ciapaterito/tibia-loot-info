@@ -1320,13 +1320,13 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   async function modLoad(){
     try{
       await modVerify();modStatus('Ładowanie…');mod('modRows').replaceChildren();
-      const {data,error}=await STASH_CLOUD.client.from('stash_corrections').select('id,item_name,feature_data,status,source,created_at').eq('status',mod('modFilter').value).order('created_at',{ascending:false}).limit(100);
+      const {data,error}=await STASH_CLOUD.client.from('stash_corrections').select('*').eq('status',mod('modFilter').value).limit(100);
       if(error)throw error;
-      for(const row of data||[]){
+      for(const row of (data||[]).sort((a,b)=>String(b.created_at||b.submitted_at||b.updated_at||'').localeCompare(String(a.created_at||a.submitted_at||a.updated_at||'')))){
         const line=document.createElement('div');line.style.cssText='display:flex;align-items:center;gap:12px;padding:10px;border-bottom:1px solid #555;flex-wrap:wrap';
         const f=stashFeatureDecode(row.feature_data);
         if(f?.size===32){const cv=document.createElement('canvas');cv.width=cv.height=32;cv.style.cssText='width:48px;height:48px;image-rendering:pixelated';const ctx=cv.getContext('2d'),im=ctx.createImageData(32,32);for(let i=0;i<1024;i++){const p=i*4,q=i*3;for(let k=0;k<3;k++)im.data[p+k]=stashFeatureValid(f,i)?f.rgb[q+k]:85;im.data[p+3]=255}ctx.putImageData(im,0,0);line.append(cv)}
-        const label=document.createElement('span');label.style.flex='1';label.textContent=row.item_name+' · '+(row.source||'')+' · '+(row.created_at||'');line.append(label);
+        const label=document.createElement('span');label.style.flex='1';label.textContent=row.item_name+' · '+(row.source||'')+' · '+(row.created_at||row.submitted_at||row.updated_at||'');line.append(label);
         if(row.status==='pending')for(const [status,title] of [['approved','Zatwierdź'],['rejected','Odrzuć']]){
           const b=document.createElement('button');b.textContent=title;b.className=status==='approved'?'primary':'ghost';b.onclick=async()=>{b.disabled=true;try{await modVerify();const {data,error}=await STASH_CLOUD.client.from('stash_corrections').update({status}).eq('id',row.id).eq('status','pending').select('id');if(error)throw error;if(!data?.length)throw Error('Zgłoszenie już rozpatrzone lub brak uprawnień');await modLoad();if(status==='approved'){await loadRemoteStashTemplates(true);stashDraw()}}catch(e){modStatus(e.message);b.disabled=false}};line.append(b)
         }mod('modRows').append(line)
