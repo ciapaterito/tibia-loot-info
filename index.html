@@ -215,7 +215,14 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
   <div class="wrap"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="supabase-config.js"></script>
+<script>
+// Publiczna konfiguracja Supabase. Publishable key jest przeznaczony do frontendu;
+// bezpieczeństwo tabel zapewniają polityki RLS skonfigurowane w SUPABASE_SETUP.sql.
+window.TIBIA_SUPABASE_CONFIG = Object.freeze({
+  url: 'https://fbhzyzjpwpgjlcmnpfsl.supabase.co',
+  publishableKey: 'sb_publishable_l8dFdl2ReU3X3Y7KV3SJtw_vYvVX_jv'
+});
+</script>
 <script>
 (()=>{
   'use strict';
