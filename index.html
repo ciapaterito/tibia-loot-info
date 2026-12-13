@@ -694,7 +694,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   function drawParty(r){const e=document.getElementById('partyResult');if(!r){e.innerHTML='<div class="modernEmpty">Nie znaleziono pełnych danych Party Hunt.</div>';return}const groups={};r.tr.forEach(t=>(groups[t.from]??=[]).push(t));const html=r.tr.length?Object.keys(groups).map(from=>'<div class="transferGroup"><div class="transferFrom">'+esc(from)+' <span>płaci:</span></div>'+groups[from].map(t=>'<div class="transfer"><code>transfer '+t.a+' to '+esc(t.to)+'</code><button class="copyBtn" data-copy="'+esc('transfer '+t.a+' to '+t.to)+'">Kopiuj</button></div>').join('')+'</div>').join(''):'<div class="status ok">Brak przelewów — już wyrównane.</div>';e.innerHTML='<div class="partySummary"><div class="partyStat"><div class="n">'+r.members.length+'</div><div class="l">graczy</div></div><div class="partyStat"><div class="n">'+nf.format(r.tot.loot)+' gp</div><div class="l">łączny loot</div></div><div class="partyStat"><div class="n">'+nf.format(r.tot.balance)+' gp</div><div class="l">party balance</div></div></div>'+(r.consistent?'':'<div class="status warn">Uwaga: suma danych graczy nie zgadza się z podsumowaniem sesji.</div>')+'<div class="partyTableWrap"><table class="partyTable"><thead><tr><th>Gracz</th><th>Loot</th><th>Supplies</th><th>Balance</th><th>Powinien mieć</th><th>Wyrównanie</th></tr></thead><tbody>'+r.members.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+nf.format(m.loot)+'</td><td>'+nf.format(m.supplies)+'</td><td class="'+(m.balance<0?'neg':'pos')+'">'+nf.format(m.balance)+'</td><td>'+nf.format(m.target)+'</td><td class="'+(m.delta<0?'neg':'pos')+'">'+(m.delta<0?'płaci ':'otrzymuje ')+nf.format(Math.abs(m.delta))+'</td></tr>').join('')+'</tbody></table></div><div class="transferList">'+html+'</div>'+(r.tr.length?'<div class="partyActions"><button class="primary" id="copyAllParty">Kopiuj wszystkie komendy</button></div>':'');e.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>navigator.clipboard?.writeText(b.dataset.copy)));const all=r.tr.map(t=>'transfer '+t.a+' to '+t.to).join('\n');document.getElementById('copyAllParty')?.addEventListener('click',()=>navigator.clipboard?.writeText(all))}
   loadCache();rebuildCreatureCatalog();
   const wrap=document.querySelector('.wrap');
-  wrap.innerHTML=`<div class="header"><div><h1>Loot i ceny NPC do Tibii</h1><div class="sub">Dodaj potwory z hunta i zobacz, co z nich wypada, ile za to zapłacą NPC i u kogo sprzedasz najdrożej.</div></div><div class="badge" id="appStatus">Ładuję bazę…</div></div><div class="boostBar" id="boostBar"><button type="button" class="boostCard off" id="boostCreature" disabled><div><div class="bk">Boosted creature dziś</div><div class="bn">ładuję…</div></div></button><div class="boostCard off" id="boostBoss"><div><div class="bk">Boosted boss dziś</div><div class="bn">ładuję…</div></div></div><div class="boostCard" id="boostRashid"><div style="min-width:0"><div class="bk">Rashid dziś</div><div class="bn">…</div></div></div></div><div class="modeTabs"><button class="modeTab active" data-mode="loot">Loot z mobów</button><button class="modeTab" data-mode="price">Sprawdź cenę</button><button class="modeTab" data-mode="imbues">Imbuementy</button><button class="modeTab" data-mode="party">Podział lootu</button><button class="modeTab" data-mode="sell">Sprzedaż lootu</button><button class="modeTab" data-mode="stash">Stash ze screena</button><button class="modeTab" data-mode="creatureDetails">Szczegóły mobów</button><button class="modeTab" data-mode="character">Character Checker</button><button class="modeTab" data-mode="world">World Activity</button></div><div id="appLoot"><div class="grid"><aside class="card"><div class="cardHead"><h2>Potwory</h2><button class="ghost" id="clearMobs">Wyczyść</button></div><div class="cardBody"><label for="mobSearch">Dodaj potwora</label><div class="searchWrap"><input id="mobSearch" autocomplete="off" placeholder="Np. Gazer, Draken, Hydra"><div id="mobSuggestions" class="suggestions"></div></div><div class="subtleLine">Baza jest odświeżana co tydzień. Gdy czegoś w niej brakuje, strona dopyta API na żywo.</div><div id="selectedMobs" class="modernMobChips"></div></div></aside><main><div class="card"><div class="cardHead"><div><h2>Loot</h2><div id="resultMeta" class="subtleLine">0 mobów • 0 unikalnych itemów</div></div></div><div class="cardBody"><div class="lootToolbar"><div class="tabs"><button class="tab active" data-tab="loot">Loot</button><button class="tab" data-tab="npc">NPC</button><button class="tab" data-tab="mobs">Moby</button></div><div class="lootFilters"><select id="lootSort"><option value="priceDesc">Najdroższe najpierw</option><option value="priceAsc">Najtańsze najpierw</option><option value="nameAsc">Nazwa A–Z</option><option value="nameDesc">Nazwa Z–A</option></select><select id="npcMode"><option value="compact">NPC: skrócona lista</option><option value="all">NPC: pełna lista</option></select><select id="lootCity"><option value="">Wszystkie miasta</option><option>Ab'Dendriel</option><option>Ankrahmun</option><option>Bounac</option><option>Carlin</option><option>Darashia</option><option>Edron</option><option>Feyrist</option><option>Issavi</option><option>Kazordoon</option><option>Liberty Bay</option><option>Moonfall</option><option>Port Hope</option><option>Rathleton</option><option>Roshamuul</option><option>Svargrond</option><option>Thais</option><option>Venore</option><option>Yalahar</option></select><input id="lootFilter" placeholder="Szukaj itemu lub NPC…"></div></div><section id="lootView"></section><section id="npcView" style="display:none"></section><section id="mobsView" style="display:none"></section></div></div></main></div></div><section id="appPrice" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Price Check</h2><div class="subtleLine">Sprawdź, czy item lepiej sprzedać na marketcie, czy oddać NPC.</div></div></div><div class="cardBody"><div class="priceSearchRow"><div class="searchWrap"><input id="itemSearch" autocomplete="off" placeholder="Nazwa itemu, np. Prismatic Quartz"><div id="itemSuggestions" class="suggestions"></div></div><input id="marketPrice" inputmode="numeric" placeholder="Cena marketu (gp)"><button class="primary" id="checkPrice">Sprawdź</button></div><div id="recentPrices" class="recent"></div><div id="priceResult" class="priceResult"></div></div></div></section><section id="appImbues" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Imbuements</h2><div class="subtleLine">Najpopularniejsze są na górze. Rozwiń kartę, aby zobaczyć szczegóły.</div></div></div><div class="cardBody"><div id="imbueCalc" style="margin-bottom:20px"></div><div id="imbueMain" class="imbueMain"></div><div class="sectionTitle imbueOtherTitle">Pozostałe imbuementy</div><div id="imbueOther" class="imbueGrid"></div></div></div></section><section id="appParty" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Party Loot Split</h2><div class="subtleLine">Wklej log z Party Hunt Analyzera, a dostaniesz gotową listę przelewów.</div></div></div><div class="cardBody"><textarea id="partyInput" class="partyInput" spellcheck="false" placeholder="Wklej tutaj cały log z Party Hunt Analyzera…"></textarea><div class="partyActions"><button class="ghost" id="partyClear">Wyczyść</button><button class="primary" id="partyCalc">Podziel loot</button></div><div id="partyResult" class="partyResult"></div></div></div></section><section id="appStash" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Stash ze screena</h2><div class="subtleLine">Wrzuć albo wklej (Ctrl+V) screena okna Stash. Strona rozpozna itemy i ilości, a potem policzy sprzedaż u NPC.</div></div></div><div class="cardBody"><div id="stashDrop" class="stashDrop" tabindex="0"><b>Upuść screena tutaj</b>, kliknij, żeby wybrać plik, albo wklej go ze schowka<br><span class="mini">Klient w skali 100%, PNG bez kompresji. Może to być cały ekran albo wycinek ze slotami; przy przewijanym stashu wrzucaj kolejne screeny.</span><input type="file" id="stashFile" accept="image/*" multiple hidden></div><div id="stashMsg" class="subtleLine" style="margin-top:10px"></div><div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin:8px 0"><div id="stashCloudStatus" class="subtleLine">Wspólna baza rozpoznawania: konfiguracja opcjonalna.</div><button type="button" class="tinyBtn" id="stashCloudRefresh">Odśwież bazę online</button></div><div id="stashRows"></div><datalist id="stashItems"></datalist><div class="lootFilters" style="margin-top:12px"><select id="stashCity" style="width:auto" title="Sprzedaję tylko w tym mieście"></select><button class="primary" id="stashCalc">Policz sprzedaż u NPC</button><button class="ghost" id="stashClear">Wyczyść</button></div><div id="stashResult" style="margin-top:14px"></div></div></div></section><section id="appCreatureDetails" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Szczegóły mobów</h2><div class="subtleLine">Dodaj potwory w zakładce „Loot z mobów”, a tutaj zobaczysz ich statystyki, zachowanie, odporności i możliwości.</div></div><button class="ghost tinyBtn" id="refreshCreatureDetails">Odśwież dane</button></div><div class="cardBody"><div id="creatureDetailsMain"></div></div></div></section><section id="appCharacter" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Character Checker</h2><div class="subtleLine">Publiczne informacje o postaci z TibiaData API: poziom, profesja, gildia, osiągnięcia, zgony i pozostałe postacie konta.</div></div></div><div class="cardBody"><div class="toolSearchRow"><input id="characterSearch" autocomplete="off" placeholder="Nazwa postaci, np. Trollefar"><button class="primary" id="characterCheck">Sprawdź postać</button></div><div id="characterResult" class="toolResult"></div></div></div></section><section id="appWorld" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>World Activity</h2><div class="subtleLine">Statystyki świata, aktualna liczba graczy online i potwory zabijane w ostatnim dniu oraz tygodniu.</div></div></div><div class="cardBody"><div class="toolSearchRow"><select id="activityWorld"><option value="">Ładowanie listy światów…</option></select><button class="primary" id="activityRefresh">Odśwież</button></div><div id="activityResult" class="toolResult"></div><div class="note">Statystyki zabitych stworzeń nie pokazują bezpośrednio zajętości konkretnych respawnów. To dane o całym świecie, a nie licznik wolnych expowisk.</div></div></div></section><section id="appSell" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Sprzedaż lootu</h2><div class="subtleLine">Wklej log z Hunt Analyzera (sekcja „Looted Items”) albo listę „3x item”. Dla każdego itemu pokażę NPC, który zapłaci najwięcej.</div></div></div><div class="cardBody"><textarea id="sellInput" class="partyInput" spellcheck="false" placeholder="Looted Items:&#10;  3x giant sword&#10;  12x small diamond"></textarea><div class="partyActions"><select id="sellCity" style="width:auto" title="Sprzedaję tylko w tym mieście"></select><button class="ghost" id="sellClear">Wyczyść</button><button class="primary" id="sellCalc">Policz</button></div><div id="sellResult" class="partyResult"></div></div></div></section><details id="diag" class="subtleLine"><summary>Status źródeł danych</summary></details><div class="footer">Źródła danych: TibiaData API v5 (automatyczny fallback v4; moby i loot) oraz TibiaWiki na Fandomie (dodatkowy loot, NPC, ceny, grafiki; treści wiki na licencji CC BY-SA). Baza jest odświeżana co tydzień, a boosted creature i boss pobierają się na żywo. Tibia i grafiki © CipSoft GmbH. To nieoficjalna strona fanowska, niezwiązana z CipSoft.</div>`;
+  wrap.innerHTML=`<div class="header"><div><h1>Loot i ceny NPC do Tibii</h1><div class="sub">Dodaj potwory z hunta i zobacz, co z nich wypada, ile za to zapłacą NPC i u kogo sprzedasz najdrożej.</div></div><div class="badge" id="appStatus">Ładuję bazę…</div></div><div class="boostBar" id="boostBar"><button type="button" class="boostCard off" id="boostCreature" disabled><div><div class="bk">Boosted creature dziś</div><div class="bn">ładuję…</div></div></button><div class="boostCard off" id="boostBoss"><div><div class="bk">Boosted boss dziś</div><div class="bn">ładuję…</div></div></div><div class="boostCard" id="boostRashid"><div style="min-width:0"><div class="bk">Rashid dziś</div><div class="bn">…</div></div></div></div><div class="modeTabs"><button class="modeTab active" data-mode="loot">Loot z mobów</button><button class="modeTab" data-mode="price">Sprawdź cenę</button><button class="modeTab" data-mode="imbues">Imbuementy</button><button class="modeTab" data-mode="party">Podział lootu</button><button class="modeTab" data-mode="sell">Sprzedaż lootu</button><button class="modeTab" data-mode="stash">Stash ze screena</button><button class="modeTab" data-mode="creatureDetails">Szczegóły mobów</button><button class="modeTab" data-mode="character">Character Checker</button><button class="modeTab" data-mode="world">World Activity</button></div><div id="appLoot"><div class="grid"><aside class="card"><div class="cardHead"><h2>Potwory</h2><button class="ghost" id="clearMobs">Wyczyść</button></div><div class="cardBody"><label for="mobSearch">Dodaj potwora</label><div class="searchWrap"><input id="mobSearch" autocomplete="off" placeholder="Np. Gazer, Draken, Hydra"><div id="mobSuggestions" class="suggestions"></div></div><div class="subtleLine">Baza jest odświeżana co tydzień. Gdy czegoś w niej brakuje, strona dopyta API na żywo.</div><div id="selectedMobs" class="modernMobChips"></div></div></aside><main><div class="card"><div class="cardHead"><div><h2>Loot</h2><div id="resultMeta" class="subtleLine">0 mobów • 0 unikalnych itemów</div></div></div><div class="cardBody"><div class="lootToolbar"><div class="tabs"><button class="tab active" data-tab="loot">Loot</button><button class="tab" data-tab="npc">NPC</button><button class="tab" data-tab="mobs">Moby</button></div><div class="lootFilters"><select id="lootSort"><option value="priceDesc">Najdroższe najpierw</option><option value="priceAsc">Najtańsze najpierw</option><option value="nameAsc">Nazwa A–Z</option><option value="nameDesc">Nazwa Z–A</option></select><select id="npcMode"><option value="compact">NPC: skrócona lista</option><option value="all">NPC: pełna lista</option></select><select id="lootCity"><option value="">Wszystkie miasta</option><option>Ab'Dendriel</option><option>Ankrahmun</option><option>Bounac</option><option>Carlin</option><option>Darashia</option><option>Edron</option><option>Feyrist</option><option>Issavi</option><option>Kazordoon</option><option>Liberty Bay</option><option>Moonfall</option><option>Port Hope</option><option>Rathleton</option><option>Roshamuul</option><option>Svargrond</option><option>Thais</option><option>Venore</option><option>Yalahar</option></select><input id="lootFilter" placeholder="Szukaj itemu lub NPC…"></div></div><section id="lootView"></section><section id="npcView" style="display:none"></section><section id="mobsView" style="display:none"></section></div></div></main></div></div><section id="appPrice" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Price Check</h2><div class="subtleLine">Sprawdź, czy item lepiej sprzedać na marketcie, czy oddać NPC.</div></div></div><div class="cardBody"><div class="priceSearchRow"><div class="searchWrap"><input id="itemSearch" autocomplete="off" placeholder="Nazwa itemu, np. Prismatic Quartz"><div id="itemSuggestions" class="suggestions"></div></div><input id="marketPrice" inputmode="numeric" placeholder="Cena marketu (gp)"><button class="primary" id="checkPrice">Sprawdź</button></div><div id="recentPrices" class="recent"></div><div id="priceResult" class="priceResult"></div></div></div></section><section id="appImbues" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Imbuements</h2><div class="subtleLine">Najpopularniejsze są na górze. Rozwiń kartę, aby zobaczyć szczegóły.</div></div></div><div class="cardBody"><div id="imbueCalc" style="margin-bottom:20px"></div><div id="imbueMain" class="imbueMain"></div><div class="sectionTitle imbueOtherTitle">Pozostałe imbuementy</div><div id="imbueOther" class="imbueGrid"></div></div></div></section><section id="appParty" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Party Loot Split</h2><div class="subtleLine">Wklej log z Party Hunt Analyzera, a dostaniesz gotową listę przelewów.</div></div></div><div class="cardBody"><textarea id="partyInput" class="partyInput" spellcheck="false" placeholder="Wklej tutaj cały log z Party Hunt Analyzera…"></textarea><div class="partyActions"><button class="ghost" id="partyClear">Wyczyść</button><button class="primary" id="partyCalc">Podziel loot</button></div><div id="partyResult" class="partyResult"></div></div></div></section><section id="appStash" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Stash ze screena</h2><div class="subtleLine">Wrzuć albo wklej (Ctrl+V) screena okna Stash. Strona rozpozna itemy i ilości, a potem policzy sprzedaż u NPC.</div></div></div><div class="cardBody"><div id="stashDrop" class="stashDrop" tabindex="0"><b>Upuść screena tutaj</b>, kliknij, żeby wybrać plik, albo wklej go ze schowka<br><span class="mini">Najlepiej oryginalny PNG z klienta Tibii (bez kompresji i zmiany rozmiaru). Ustaw Colourise Loot Value: None, wybierz Corners (Frames może pogarszać rozpoznawanie), odsuń kursor od itemów i posortuj Stash po nazwie A–Z. Może to być cały ekran albo wycinek ze slotami.</span><input type="file" id="stashFile" accept="image/*" multiple hidden></div><div id="stashMsg" class="subtleLine" style="margin-top:10px"></div><div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin:8px 0"><div id="stashCloudStatus" class="subtleLine">Wspólna baza rozpoznawania: konfiguracja opcjonalna.</div><button type="button" class="tinyBtn" id="stashCloudRefresh">Odśwież bazę online</button></div><div id="stashRows"></div><datalist id="stashItems"></datalist><div class="lootFilters" style="margin-top:12px"><select id="stashCity" style="width:auto" title="Sprzedaję tylko w tym mieście"></select><button class="primary" id="stashCalc">Policz sprzedaż u NPC</button><button class="ghost" id="stashClear">Wyczyść</button></div><div id="stashResult" style="margin-top:14px"></div></div></div></section><section id="appCreatureDetails" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Szczegóły mobów</h2><div class="subtleLine">Dodaj potwory w zakładce „Loot z mobów”, a tutaj zobaczysz ich statystyki, zachowanie, odporności i możliwości.</div></div><button class="ghost tinyBtn" id="refreshCreatureDetails">Odśwież dane</button></div><div class="cardBody"><div id="creatureDetailsMain"></div></div></div></section><section id="appCharacter" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Character Checker</h2><div class="subtleLine">Publiczne informacje o postaci z TibiaData API: poziom, profesja, gildia, osiągnięcia, zgony i pozostałe postacie konta.</div></div></div><div class="cardBody"><div class="toolSearchRow"><input id="characterSearch" autocomplete="off" placeholder="Nazwa postaci, np. Trollefar"><button class="primary" id="characterCheck">Sprawdź postać</button></div><div id="characterResult" class="toolResult"></div></div></div></section><section id="appWorld" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>World Activity</h2><div class="subtleLine">Statystyki świata, aktualna liczba graczy online i potwory zabijane w ostatnim dniu oraz tygodniu.</div></div></div><div class="cardBody"><div class="toolSearchRow"><select id="activityWorld"><option value="">Ładowanie listy światów…</option></select><button class="primary" id="activityRefresh">Odśwież</button></div><div id="activityResult" class="toolResult"></div><div class="note">Statystyki zabitych stworzeń nie pokazują bezpośrednio zajętości konkretnych respawnów. To dane o całym świecie, a nie licznik wolnych expowisk.</div></div></div></section><section id="appSell" class="partyWrap" style="display:none"><div class="card"><div class="cardHead"><div><h2>Sprzedaż lootu</h2><div class="subtleLine">Wklej log z Hunt Analyzera (sekcja „Looted Items”) albo listę „3x item”. Dla każdego itemu pokażę NPC, który zapłaci najwięcej.</div></div></div><div class="cardBody"><textarea id="sellInput" class="partyInput" spellcheck="false" placeholder="Looted Items:&#10;  3x giant sword&#10;  12x small diamond"></textarea><div class="partyActions"><select id="sellCity" style="width:auto" title="Sprzedaję tylko w tym mieście"></select><button class="ghost" id="sellClear">Wyczyść</button><button class="primary" id="sellCalc">Policz</button></div><div id="sellResult" class="partyResult"></div></div></div></section><details id="diag" class="subtleLine"><summary>Status źródeł danych</summary></details><div class="footer">Źródła danych: TibiaData API v5 (automatyczny fallback v4; moby i loot) oraz TibiaWiki na Fandomie (dodatkowy loot, NPC, ceny, grafiki; treści wiki na licencji CC BY-SA). Baza jest odświeżana co tydzień, a boosted creature i boss pobierają się na żywo. Tibia i grafiki © CipSoft GmbH. To nieoficjalna strona fanowska, niezwiązana z CipSoft.</div>`;
   const mobSearch=document.getElementById('mobSearch'),mobSuggestions=document.getElementById('mobSuggestions');
   const itemSearch=document.getElementById('itemSearch'),itemSuggestions=document.getElementById('itemSuggestions');
   mobSearch.addEventListener('input',()=>showCreatureSuggestions(mobSearch.value));
@@ -1010,7 +1010,12 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     const masked=stashFeatureDecode(maskedText),full=stashFeatureDecode(fullText),bestByName=new Map(),rough=[],quickMasked=masked?stashFeatureQuick(masked):null,quickFull=full?stashFeatureQuick(full):null;
     for(const e of LEARN_CACHE){const query=e.feature.mode===1?full:masked,quickQuery=e.feature.mode===1?quickFull:quickMasked;if(!query||query.size!==e.feature.size||!quickQuery)continue;const quick=stashFeatureQuickDistance(e.quick,quickQuery);if(quick<1e8)rough.push({e,query,quick})}
     rough.sort((a,b)=>a.quick-b.quick);
-    for(const x of rough.slice(0,24)){const score=stashFeatureDistance(x.query,x.e.feature);if(!Number.isFinite(score)||score>=1e8)continue;const e=x.e,key=stashNameKey(e.n),old=bestByName.get(key);if(!old||score<old.score)bestByName.set(key,{n:e.n,score,learned:true,quantity:e.feature.quantity,mode:e.feature.mode})}
+    for(const x of rough.slice(0,24)){
+      const score=stashFeatureDistance(x.query,x.e.feature);if(!Number.isFinite(score)||score>=1e8)continue;
+      const e=x.e,key=stashNameKey(e.n),old=bestByName.get(key);
+      if(!old)bestByName.set(key,{n:e.n,score,learned:true,quantity:e.feature.quantity,mode:e.feature.mode,samples:1});
+      else{old.samples++;if(score<old.score){old.score=score;old.quantity=e.feature.quantity;old.mode=e.feature.mode}}
+    }
     return [...bestByName.values()].sort((a,b)=>a.score-b.score).slice(0,6);
   }
   async function stashSubmitCorrection(r,featureData,mode){
@@ -1059,8 +1064,17 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     }catch{return false}
   }
   function stashMergeCandidates(visual,learned){
-    const by=new Map();for(const c of [...(visual?.candidates||[]),...(learned||[])]){if(!c?.n)continue;const key=stashNameKey(c.n),old=by.get(key);if(!old||c.score<old.score)by.set(key,{...c})}
-    const candidates=[...by.values()].sort((a,b)=>a.score-b.score).slice(0,6);return{...visual,n:candidates[0]?.n||visual?.n||null,score:candidates[0]?.score??visual?.score??1e9,candidates};
+    const out=[],seen=new Set();
+    for(const c of (visual?.candidates||[])){
+      if(!c?.n)continue;const key=stashNameKey(c.n);if(seen.has(key))continue;seen.add(key);out.push({...c,matchSource:'pixel'});
+    }
+    for(const c of (learned||[])){
+      if(!c?.n)continue;const key=stashNameKey(c.n),existing=out.find(x=>stashNameKey(x.n)===key);
+      if(existing){existing.learnedScore=c.score;existing.learnedSamples=c.samples||1;continue}
+      if(seen.has(key))continue;seen.add(key);out.push({...c,matchSource:'learned'});
+    }
+    const candidates=out.slice(0,6);
+    return{...visual,n:visual?.n||candidates[0]?.n||null,score:visual?.score??1e9,candidates};
   }
   const GLK=Object.entries({'0':'.####.|##..##|##..##|##..##|##..##|##..##|##..##|.####.','1':'.##.|###.|.##.|.##.|.##.|.##.|.##.|####','2':'.####.|##..##|....##|...##.|..##..|.##...|##....|######','3':'.####.|##..##|....##|..###.|....##|....##|##..##|.####.','4':'....#.|...##.|..###.|.#.##.|#..##.|######|...##.|...##.','5':'.#####|.##...|.##...|.####.|....##|....##|##..##|.####.','6':'..###.|.##...|##....|#####.|##..##|##..##|##..##|.####.','7':'######|....##|...##.|...##.|..##..|..##..|.##...|.##...','8':'.####.|##..##|##..##|.####.|##..##|##..##|##..##|.####.','9':'.####.|##..##|##..##|##..##|.#####|....##|...##.|.###..',',':'##|##|##|#.'}).map(([c,t])=>({c,rows:t.split('|')}));
   const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=rej;im.src=src});
@@ -1279,48 +1293,102 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     STASH_QUICK_INDEX={lib,names,nameOfEntry,descriptors};return STASH_QUICK_INDEX;
   }
   function stashQueryQuick(s,mask){
-    const c=[];for(const [x,y] of [[1,1],[34,1],[1,34],[34,34]]){const q=(y*36+x)*3;c.push([s[q],s[q+1],s[q+2]])}
-    const med=k=>{const a=c.map(v=>v[k]).sort((a,b)=>a-b);return(a[1]+a[2])/2},br=med(0),bg=med(1),bb=med(2);
-    const color=new Uint16Array(8),shape=new Uint16Array(16);let count=0;
-    for(let y=1;y<35;y++)for(let x=1;x<35;x++){const pos=y*36+x;if(mask?.[pos])continue;const q=pos*3,r=s[q],g=s[q+1],b=s[q+2];if(Math.abs(r-br)+Math.abs(g-bg)+Math.abs(b-bb)<24)continue;color[(r>>7)*4+(g>>7)*2+(b>>7)]++;shape[Math.min(3,y>>3)*4+Math.min(3,x>>3)]++;count++}
-    const out=new Uint8Array(24);if(count){for(let i=0;i<8;i++)out[i]=Math.round(color[i]*255/count);for(let i=0;i<16;i++)out[8+i]=Math.round(shape[i]*255/count)}return{data:out,count};
+    // The screenshot grid detector finds 37px cells; the 32px item image sits
+    // inside each cell with a 2px margin. Sample exactly that same 32x32 area
+    // as the TibiaWiki sprite frames instead of a misaligned 34x34 crop.
+    // Estimate slot background from the outer ring, not from four inner corners.
+    const border=[];
+    for(let i=0;i<36;i++){
+      for(const pos of [i,35*36+i,i*36, i*36+35]){const q=pos*3;border.push([s[q],s[q+1],s[q+2]])}
+    }
+    const med=k=>{const a=border.map(v=>v[k]).sort((a,b)=>a-b);return a[a.length>>1]};
+    const br=med(0),bg=med(1),bb=med(2),color=new Uint16Array(8),shape=new Uint16Array(16);let count=0;
+    for(let y=0;y<32;y++)for(let x=0;x<32;x++){
+      const pos=(y+2)*36+x+2;if(mask?.[pos])continue;
+      const q=pos*3,r=s[q],g=s[q+1],b=s[q+2];
+      if(Math.abs(r-br)+Math.abs(g-bg)+Math.abs(b-bb)<24)continue;
+      color[(r>>7)*4+(g>>7)*2+(b>>7)]++;shape[(y>>3)*4+(x>>3)]++;count++;
+    }
+    const out=new Uint8Array(24);
+    if(count){for(let i=0;i<8;i++)out[i]=Math.round(color[i]*255/count);for(let i=0;i<16;i++)out[8+i]=Math.round(shape[i]*255/count)}
+    return{data:out,count};
   }
-  function stashQuickCandidates(s,mask,lib,maxNames=120,framesPerName=2){
-    const index=stashBuildQuickIndex(lib),q=stashQueryQuick(s,mask);if(!q.count)return lib.slice(0,Math.min(240,lib.length));
-    const best0=new Float32Array(index.names.length),best1=new Float32Array(index.names.length),frame0=new Int32Array(index.names.length),frame1=new Int32Array(index.names.length);
-    best0.fill(Infinity);best1.fill(Infinity);frame0.fill(-1);frame1.fill(-1);
-    const desc=index.descriptors,names=index.nameOfEntry;
+  function stashQuickCandidates(s,mask,lib,maxNames=180,framesPerName=8){
+    // The quick descriptor is only a ranking hint, never a final decision.
+    // Keep several best frames per item so stackable GIF variants are not dropped.
+    const index=stashBuildQuickIndex(lib),q=stashQueryQuick(s,mask);
+    if(!q.count||q.count<20)return lib;
+    const K=Math.max(1,Math.min(16,framesPerName|0)),N=index.names.length;
+    const bestScores=new Float32Array(N*K),bestFrames=new Int32Array(N*K);
+    bestScores.fill(Infinity);bestFrames.fill(-1);
+    const desc=index.descriptors,nameIds=index.nameOfEntry;
     for(let i=0;i<lib.length;i++){
-      const id=names[i],o=i*24;let score=0;
+      const id=nameIds[i],o=i*24;let score=0;
       for(let k=0;k<8;k++)score+=Math.abs(q.data[k]-desc[o+k]);
       for(let k=8;k<24;k++)score+=0.75*Math.abs(q.data[k]-desc[o+k]);
-      if(score<best0[id]){best1[id]=best0[id];frame1[id]=frame0[id];best0[id]=score;frame0[id]=i}
-      else if(score<best1[id]){best1[id]=score;frame1[id]=i}
-    }
-    // Top-N bounded insertion avoids sorting/allocating thousands of candidates per slot.
-    const winners=[];
-    for(let id=0;id<index.names.length;id++){
-      const score=best0[id];if(!Number.isFinite(score))continue;
-      if(winners.length>=maxNames&&score>=winners[winners.length-1].score)continue;
-      let lo=0,hi=winners.length;while(lo<hi){const mid=(lo+hi)>>1;if(winners[mid].score<=score)lo=mid+1;else hi=mid}
-      winners.splice(lo,0,{id,score});if(winners.length>maxNames)winners.pop();
-    }
-    const out=[];for(const w of winners){const a=frame0[w.id],b=frame1[w.id];if(a>=0)out.push(lib[a]);if(framesPerName>1&&b>=0)out.push(lib[b])}return out;
-  }
-  function stashMatch(s,mask,lib){
-    // Tani filtr koloru wybiera max. 120 nazw / 240 wariantów. Pełne porównanie
-    // pikseli i przesunięć 0–3 px działa już tylko na tej krótkiej liście.
-    const shortlist=stashQuickCandidates(s,mask,lib,120,2),top=[],cutoff=()=>top.length>=6?top[top.length-1].score:1e9;
-    for(const e of shortlist){let eb=1e9;
-      for(let oy=0;oy<4;oy++)for(let ox=0;ox<4;ox++){let sum=0,cnt=0,limit=cutoff();
-        for(let j=0;j<e.idx.length;j++){const pos=e.idx[j],bp=(oy+(pos>>5))*36+ox+(pos&31);if(mask[bp])continue;const q=bp*3,o=j*3;sum+=Math.abs(s[q]-e.rgb[o])+Math.abs(s[q+1]-e.rgb[o+1])+Math.abs(s[q+2]-e.rgb[o+2]);cnt++;if(sum>limit*e.idx.length)break}
-        if(cnt<30||sum>limit*e.idx.length)continue;const mean=sum/cnt;if(mean<eb)eb=mean;
+      const base=id*K;
+      if(score>=bestScores[base+K-1])continue;
+      let pos=K-1;
+      while(pos>0&&score<bestScores[base+pos-1]){
+        bestScores[base+pos]=bestScores[base+pos-1];
+        bestFrames[base+pos]=bestFrames[base+pos-1];
+        pos--;
       }
-      if(!Number.isFinite(eb)||eb>=1e9)continue;const existing=top.find(x=>x.n===e.n);
-      if(existing){if(eb<existing.score){existing.score=eb;existing.img=e.img}}else if(top.length<6||eb<cutoff())top.push({n:e.n,score:eb,img:e.img});
+      bestScores[base+pos]=score;bestFrames[base+pos]=i;
+    }
+    const winners=[];
+    for(let id=0;id<N;id++){
+      const score=bestScores[id*K];if(!Number.isFinite(score))continue;
+      winners.push({id,score});
+    }
+    winners.sort((a,b)=>a.score-b.score);
+    const out=[];
+    for(const w of winners.slice(0,Math.max(1,maxNames))){
+      const base=w.id*K;
+      for(let j=0;j<K;j++){const entry=bestFrames[base+j];if(entry>=0)out.push(lib[entry])}
+    }
+    return out;
+  }
+  function stashMatchEntries(s,mask,entries){
+    const top=[],cutoff=()=>top.length>=6?top[top.length-1].score:1e9;
+    for(const e of entries){
+      let eb=1e9;
+      for(let oy=0;oy<4;oy++)for(let ox=0;ox<4;ox++){
+        let sum=0,cnt=0,limit=cutoff();
+        for(let j=0;j<e.idx.length;j++){
+          const pos=e.idx[j],bp=(oy+(pos>>5))*36+ox+(pos&31);
+          if(mask[bp])continue;
+          const q=bp*3,o=j*3;
+          sum+=Math.abs(s[q]-e.rgb[o])+Math.abs(s[q+1]-e.rgb[o+1])+Math.abs(s[q+2]-e.rgb[o+2]);cnt++;
+          // Safe lower-bound pruning: the final denominator cannot exceed the template's opaque-pixel count.
+          if(sum>limit*e.idx.length)break;
+        }
+        if(cnt<30||sum>cutoff()*e.idx.length)continue;
+        const mean=sum/cnt;if(mean<eb)eb=mean;
+      }
+      if(!Number.isFinite(eb)||eb>=1e9)continue;
+      const existing=top.find(x=>x.n===e.n);
+      if(existing){if(eb<existing.score){existing.score=eb;existing.img=e.img}}
+      else if(top.length<6||eb<cutoff())top.push({n:e.n,score:eb,img:e.img});
       top.sort((a,b)=>a.score-b.score);if(top.length>6)top.length=6;
     }
     return{n:top[0]?.n||null,score:top[0]?.score??1e9,img:top[0]?.img||'',candidates:top.map(x=>({...x}))};
+  }
+  function stashPixelMatchConfident(match){
+    const best=match?.candidates?.[0];if(!best)return false;
+    const second=match.candidates.find(x=>x.n!==best.n),gap=second?second.score-best.score:999;
+    return best.score<=24&&gap>=12;
+  }
+  function stashMatch(s,mask,lib){
+    // Pass 1: quick shortlist, but retain up to 8 actual GIF frames per name.
+    let match=stashMatchEntries(s,mask,stashQuickCandidates(s,mask,lib,256,8));
+    const exactBest=match.candidates?.[0],exactSecond=match.candidates?.find(x=>x.n!==exactBest?.n);
+    if(exactBest&&exactBest.score<=2&&(!exactSecond||exactSecond.score-exactBest.score>=12))return{...match,searchMode:'fast'};
+    // Pass 2: broaden the name pool, retaining every available GIF frame per item.
+    match=stashMatchEntries(s,mask,stashQuickCandidates(s,mask,lib,1600,8));
+    if(stashPixelMatchConfident(match))return{...match,searchMode:'expanded'};
+    // Pass 3: no candidate is discarded. This is the accuracy fallback for unusual items.
+    return{...stashMatchEntries(s,mask,lib),searchMode:'full'};
   }
   function stashApplyDigitMask(rd,mask){
     // stashRead analizuje ten sam obszar co licznik i zwraca piksele znaków,
@@ -1342,7 +1410,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     const bmp=await createImageBitmap(file),W=bmp.width,H=bmp.height,cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(bmp,0,0);const d=cx.getImageData(0,0,W,H).data;
     const slots=stashGrid(d,W,H);
     if(!slots.length){msg.textContent='Nie wykryłem siatki slotów Stasha (rozstaw 37 px = skala interfejsu 100%). Wrzuć nieskompresowany PNG z klienta w skali 100%.';return}
-    const id=++STASH.id;let ok=0,low=0,skipped=0;const tc=document.createElement('canvas');tc.width=tc.height=32;const tx=tc.getContext('2d');
+    const id=++STASH.id;let ok=0,low=0,skipped=0,expandedMatches=0,fullMatches=0;const tc=document.createElement('canvas');tc.width=tc.height=32;const tx=tc.getContext('2d');
     const dc=stashDigitColor(d,W,slots);let si=0;
     for(const[x0,y0]of slots){
       if(++si%10===0){msg.textContent='Analizuję '+(file.name||'screen')+'… '+si+'/'+slots.length;await new Promise(r=>setTimeout(r,0))}
@@ -1354,17 +1422,20 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const digits=rd.s.replace(/,/g,''),num=/^\d+$/.test(digits)?parseInt(digits,10):null,qty=num==null?1:num;
       const learnTemplate=stashFeatureEncode(px,mask,qty,0),fullMask=new Uint8Array(36*36),learnTemplateFull=stashFeatureEncode(px,fullMask,qty,1);
       const learned=stashFind(learnTemplate,learnTemplateFull,qty),visual=stashMatch(px,mask,lib),mt=stashMergeCandidates(visual,learned),hasNum=rd.s.length>0;
+      if(visual.searchMode==='expanded')expandedMatches++;else if(visual.searchMode==='full')fullMatches++;
       const learnBest=learned[0]||null,learnSecond=learned.find(x=>stashNameKey(x.n)!==stashNameKey(learnBest?.n)),visualBest=visual.candidates?.[0]||null,visualSecond=visual.candidates?.find(x=>stashNameKey(x.n)!==stashNameKey(visualBest?.n));
-      const learnedStrong=!!(learnBest&&learnBest.score<=18&&(!learnSecond||learnSecond.score-learnBest.score>=5));
-      const visualStrong=!!(visualBest&&(visualBest.score<=18|| (visualBest.score<=34&&(!visualSecond||visualSecond.score-visualBest.score>=8))));
-      const chosen=learnedStrong?learnBest:(visualStrong?visualBest:null),good=!!chosen,best=chosen||mt.candidates?.[0]||null;
+      const learnedGap=learnSecond?learnSecond.score-learnBest.score:999;
+      const learnedStrong=!!(learnBest&&((learnBest.score<=2)||(learnBest.score<=8&&(learnBest.samples||1)>=2&&learnedGap>=5)));
+      const visualGap=visualSecond?visualSecond.score-visualBest.score:999;
+      const visualStrong=!!(visualBest&&visualBest.score<=24&&visualGap>=12);
+      const chosen=visualStrong?visualBest:(learnedStrong?learnBest:null),good=!!chosen,best=chosen||mt.candidates?.[0]||null;
       if(!hasNum&&!(best&&best.score<=55)){skipped++;continue}
       tx.putImageData(im,0,0);
       const flags=[];if(!good)flags.push((mt.candidates||[]).some(x=>x.score<=85)?'potwierdź item':'nierozpoznany item');if(num==null)flags.push(hasNum?'nieczytelna liczba (odczyt: '+rd.s+')':'brak liczby');
       if(good)ok++;else low++;
       STASH.rows.push({id,learnTemplate,learnTemplateFull,thumb:tc.toDataURL(),item:good?chosen.n:'',count:qty,flags,score:chosen?.score??best?.score??mt.score,candidates:(mt.candidates||[]).filter(x=>x.score<=85).slice(0,6)});
     }
-    msg.textContent=(file.name||'screen')+': wykryto '+slots.length+' slotów, baza ikon: '+iconNames+' itemów, pewnie rozpoznano '+ok+(low?', '+low+' itemów do potwierdzenia':'')+(skipped?', puste: '+skipped:'')+'. Liczby bez ostrzeżeń, jeśli odczytano pełną wartość.';
+    msg.textContent=(file.name||'screen')+': wykryto '+slots.length+' slotów, baza ikon: '+iconNames+' itemów, pewnie rozpoznano '+ok+(low?', '+low+' itemów do potwierdzenia':'')+(skipped?', puste: '+skipped:'')+'. Dodatkowe przeszukanie: '+expandedMatches+' rozszerzonych, '+fullMatches+' pełnych. Liczby bez ostrzeżeń, jeśli odczytano pełną wartość.';
     stashDraw();stashCalc()}
   function stashDraw(){
     const el=document.getElementById('stashRows');
