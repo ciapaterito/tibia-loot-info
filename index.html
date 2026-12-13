@@ -1091,7 +1091,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const response=await fetch(url,{mode:'cors',credentials:'omit',cache:'force-cache'});if(!response.ok)return null;
       const type=(response.headers.get('content-type')||'').split(';')[0].trim()||imageMime(url);if(type!=='image/gif')return null;
       dec=new ImageDecoder({data:await response.arrayBuffer(),type});await dec.tracks.ready;
-      const track=dec.tracks.selectedTrack,n=track?.frameCount||0,out=[],maxFrames=8;
+      const track=dec.tracks.selectedTrack,n=track?.frameCount||0,out=[],maxFrames=n;
       const indices=n<=maxFrames?Array.from({length:n},(_,i)=>i):Array.from({length:maxFrames},(_,i)=>Math.round(i*(n-1)/(maxFrames-1)));
       for(const i of indices){
         const{image}=await dec.decode({frameIndex:i});
@@ -1106,7 +1106,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const r0=d[i*4],g0=d[i*4+1],b0=d[i*4+2],x=i%32,y=i>>5;idx.push(i);rgb.push(r0,g0,b0);ws+=(i+1)*(r0+2*g0+3*b0);
       color[(r0>>7)*4+(g0>>7)*2+(b0>>7)]++;shape[(y>>3)*4+(x>>3)]++;
     }
-    if(idx.length<30)return null;const key=idx.length+':'+ws;if(seen.has(key))return null;seen.add(key);
+    if(idx.length<1)return null;const key=idx.join(',')+':'+rgb.join(',');if(seen.has(key))return null;seen.add(key);
     const L=idx.length,quick=new Uint8Array(24);for(let i=0;i<8;i++)quick[i]=Math.round(color[i]*255/L);for(let i=0;i<16;i++)quick[8+i]=Math.round(shape[i]*255/L);
     const ord=Array.from({length:L},(_,i)=>i);let r=L*2654435761>>>0;
     for(let i=L-1;i>0;i--){r=(Math.imul(r,1664525)+1013904223)>>>0;const j=r%(i+1);const t=ord[i];ord[i]=ord[j];ord[j]=t}
@@ -1189,7 +1189,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   }
   // Zapisujemy gotowy indeks sprite'ów w IndexedDB. Po pierwszym zbudowaniu
   // kolejne wejścia nie pobierają i nie dekodują ponownie tysięcy grafik.
-  const STASH_LIB_DB='TibiaLootStashSpriteIndex',STASH_LIB_STORE='cache',STASH_LIB_CACHE_VERSION='v8-fast-quick24';
+  const STASH_LIB_DB='TibiaLootStashSpriteIndex',STASH_LIB_STORE='cache',STASH_LIB_CACHE_VERSION='v11-all-frames';
   function stashOpenLibDb(){return new Promise(resolve=>{
     if(!window.indexedDB){resolve(null);return}let req;try{req=indexedDB.open(STASH_LIB_DB,1)}catch{resolve(null);return}
     req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(STASH_LIB_STORE))db.createObjectStore(STASH_LIB_STORE)};
@@ -1233,7 +1233,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       if(!cache||!lib.length){lib=[];known=new Set()}
       const missing=names.filter(n=>!known.has(n));
       if(missing.length){const el=document.getElementById('stashMsg');if(el)el.textContent='Ładuję grafiki itemów… 0/'+missing.length+(lib.length?' nowych (reszta z lokalnego indeksu)':'');
-        lib=await stashBuildEntries(missing,lib);for(const n of missing)known.add(n);stashWriteLibCache([...known],lib).catch(()=>false)
+        lib=await stashBuildEntries(missing,lib);for(const e of lib)known.add(e.n);stashWriteLibCache([...known],lib).catch(()=>false)
       }
       if(!lib.length){const el=document.getElementById('stashMsg');if(el)el.textContent='Nie udało się wczytać grafik itemów. Sprawdź dostęp do katalogu data/ oraz TibiaWiki.';return[]}
       return lib;
@@ -1287,7 +1287,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     if(STASH_QUICK_INDEX?.lib===lib)return STASH_QUICK_INDEX;
     const ids=new Map(),names=[],nameOfEntry=new Uint32Array(lib.length),descriptors=new Uint8Array(lib.length*24);
     for(let i=0;i<lib.length;i++){
-      const e=lib[i];let id=ids.get(e.n);if(id===undefined){id=names.length;ids.set(e.n,id);names.push(e.n)}nameOfEntry[i]=id;
+      const e=lib[i];const key=stashNameKey(e.n);let id=ids.get(key);if(id===undefined){id=names.length;ids.set(key,id);names.push(e.n)}nameOfEntry[i]=id;
       if(e.quick?.length===24)descriptors.set(e.quick,i*24);
     }
     STASH_QUICK_INDEX={lib,names,nameOfEntry,descriptors};return STASH_QUICK_INDEX;
@@ -1342,12 +1342,8 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       winners.push({id,score});
     }
     winners.sort((a,b)=>a.score-b.score);
-    const out=[];
-    for(const w of winners.slice(0,Math.max(1,maxNames))){
-      const base=w.id*K;
-      for(let j=0;j<K;j++){const entry=bestFrames[base+j];if(entry>=0)out.push(lib[entry])}
-    }
-    return out;
+    const selected=new Set(winners.slice(0,Math.max(1,maxNames)).map(w=>w.id));
+    return lib.filter((e,i)=>selected.has(nameIds[i]));
   }
   const stashOccupancyCache=new WeakMap();
   function stashOccupancy(e){let bits=stashOccupancyCache.get(e);if(!bits){bits=new Uint8Array(1024);for(const i of e.idx)bits[i]=1;stashOccupancyCache.set(e,bits)}return bits}
@@ -1372,7 +1368,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
           // Safe lower-bound pruning: the final denominator cannot exceed the template's opaque-pixel count.
           if(sum>limit*e.idx.length)break;
         }
-        if(cnt<30||sum>cutoff()*e.idx.length)continue;
+        if(cnt<Math.min(30,Math.max(1,Math.ceil(e.idx.length*.6)))||sum>cutoff()*e.idx.length)continue;
         let mean=sum/cnt;if(mean>=eb||mean>cutoff())continue;
         let missing=0;for(const [x,y] of foreground){const xx=x-ox,yy=y-oy;if(xx<0||xx>=32||yy<0||yy>=32||!occupancy[yy*32+xx])missing++}
         mean+=foreground.length>=20?45*missing/foreground.length:0;
@@ -1422,7 +1418,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     const bmp=await createImageBitmap(file),W=bmp.width,H=bmp.height,cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(bmp,0,0);const d=cx.getImageData(0,0,W,H).data;
     const slots=stashGrid(d,W,H);
     if(!slots.length){msg.textContent='Nie wykryłem siatki slotów Stasha (rozstaw 37 px = skala interfejsu 100%). Wrzuć nieskompresowany PNG z klienta w skali 100%.';return}
-    const id=++STASH.id;let ok=0,low=0,skipped=0,expandedMatches=0,fullMatches=0;const tc=document.createElement('canvas');tc.width=tc.height=32;const tx=tc.getContext('2d');
+    const id=++STASH.id;const startRow=STASH.rows.length;let ok=0,low=0,skipped=0,expandedMatches=0,fullMatches=0;const tc=document.createElement('canvas');tc.width=tc.height=32;const tx=tc.getContext('2d');
     const dc=stashDigitColor(d,W,slots);let si=0;
     for(const[x0,y0]of slots){
       if(++si%10===0){msg.textContent='Analizuję '+(file.name||'screen')+'… '+si+'/'+slots.length;await new Promise(r=>setTimeout(r,0))}
@@ -1447,8 +1443,22 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       if(good)ok++;else low++;
       STASH.rows.push({id,learnTemplate,learnTemplateFull,thumb:tc.toDataURL(),item:good?chosen.n:'',count:qty,flags,score:chosen?.score??best?.score??mt.score,candidates:(mt.candidates||[]).filter(x=>x.score<=85).slice(0,6)});
     }
+    stashAlphabeticalHints(STASH.rows.slice(startRow));
     msg.textContent=(file.name||'screen')+': wykryto '+slots.length+' slotów, baza ikon: '+iconNames+' itemów, pewnie rozpoznano '+ok+(low?', '+low+' itemów do potwierdzenia':'')+(skipped?', puste: '+skipped:'')+'. Dodatkowe przeszukanie: '+expandedMatches+' rozszerzonych, '+fullMatches+' pełnych. Liczby bez ostrzeżeń, jeśli odczytano pełną wartość.';
     stashDraw();stashCalc()}
+  function stashAlphabeticalHints(rows){
+    const anchors=rows.filter(r=>r.item).map(r=>stashNameKey(r.item));
+    if(anchors.length<5)return;
+    const ordered=anchors.every((n,i)=>!i||anchors[i-1].localeCompare(n,'en')<=0);
+    if(!ordered)return;
+    let left=null;
+    for(let i=0;i<rows.length;i++){
+      const r=rows[i];if(r.item){left=stashNameKey(r.item);continue;}
+      const rightRow=rows.slice(i+1).find(x=>x.item);if(!left||!rightRow)continue;
+      const right=stashNameKey(rightRow.item),fits=c=>stashNameKey(c.n).localeCompare(left,'en')>=0&&stashNameKey(c.n).localeCompare(right,'en')<=0;
+      r.candidates=(r.candidates||[]).map((c,j)=>({c,j})).sort((a,b)=>Number(fits(b.c))-Number(fits(a.c))||a.j-b.j).map(x=>x.c);
+    }
+  }
   function stashDraw(){
     const el=document.getElementById('stashRows');
     if(!STASH.rows.length){el.innerHTML='';return}
@@ -1459,7 +1469,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.i],v=i.value.trim(),all=[...LOCAL.items.keys(),...itemCatalog,...remoteItems],hit=all.find(n=>n.toLowerCase()===v.toLowerCase());r.item=hit||v;r.flags=r.flags.filter(f=>!/item/.test(f));if(hit||!v){stashLearn(r);setTimeout(()=>{stashDraw();stashCalc()},0)}else canonItem(v).then(c=>{r.item=c;stashLearn(r);stashDraw();stashCalc()})});
     });
     el.querySelectorAll('[data-alt-row]').forEach(b=>b.addEventListener('click',()=>{const r=STASH.rows[+b.dataset.altRow];r.item=b.dataset.altName;r.flags=r.flags.filter(f=>!/item/i.test(f));stashLearn(r);stashDraw();stashCalc()}));
-    el.querySelectorAll('[data-c]').forEach(i=>i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.c];r.count=Math.max(0,parseInt(i.value,10)||0);r.learnTemplate=stashFeatureSetMetadata(r.learnTemplate,r.count,0);r.learnTemplateFull=stashFeatureSetMetadata(r.learnTemplateFull,r.count,1);r.flags=r.flags.filter(f=>!/liczb/.test(f));if(r.item)stashLearn(r);setTimeout(()=>{stashDraw();stashCalc()},0)}));
+    el.querySelectorAll('[data-c]').forEach(i=>i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.c];r.count=Math.max(0,parseInt(i.value,10)||0);r.learnTemplate=stashFeatureSetMetadata(r.learnTemplate,r.count,0);r.learnTemplateFull=stashFeatureSetMetadata(r.learnTemplateFull,r.count,1);r.flags=r.flags.filter(f=>!/liczb/.test(f));setTimeout(()=>{stashDraw();stashCalc()},0)}));
     el.querySelectorAll('[data-x]').forEach(b=>b.addEventListener('click',()=>{STASH.rows.splice(+b.dataset.x,1);stashDraw();stashCalc()}))}
   let stashSeq=0,stashSearchT=null;
   async function stashCalc(){
