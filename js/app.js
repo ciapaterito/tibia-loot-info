@@ -800,10 +800,15 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     if(STASH_CLOUD.loadP)return STASH_CLOUD.loadP;
     if(!force&&STASH_CLOUD.lastLoad&&Date.now()-STASH_CLOUD.lastLoad<120000)return STASH_CLOUD.templates.length;
     STASH_CLOUD.loadP=(async()=>{
-      const {data,error}=await STASH_CLOUD.client.from('stash_templates')
-        .select('item_name,feature_version,feature_data,feature_hash')
-        .eq('active',true).eq('feature_version',1).limit(5000);
-      if(error)throw error;
+      const data=[];
+      for(let offset=0;;){
+        const {data:page,error}=await STASH_CLOUD.client.from('stash_templates')
+          .select('item_name,feature_version,feature_data,feature_hash')
+          .eq('active',true).eq('feature_version',1).order('feature_hash').order('item_name').range(offset,offset+499);
+        if(error)throw error;
+        if(!page?.length)break;
+        data.push(...page);offset+=page.length;
+      }
       STASH_CLOUD.templates=approvedTemplates(Array.isArray(data)?data:[],stashFeatureDecode);
       STASH_CLOUD.lastLoad=Date.now();STASH_CLOUD.error='';refreshLearnCache();
       stashCloudStatus('Wspólna baza: połączono • '+STASH_CLOUD.templates.length+' zatwierdzonych wzorców online. Poprawki są wysyłane do kolejki zatwierdzania.','ok');
@@ -902,7 +907,8 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       if(existing){existing.learnedScore=c.score;existing.learnedSamples=c.samples||1;continue}
       if(seen.has(key))continue;seen.add(key);out.push({...c,matchSource:'learned'});
     }
-    const candidates=out.slice(0,6);
+    const learnedNames=new Set((learned||[]).slice(0,2).map(c=>stashNameKey(c.n)));
+    const candidates=[...out.filter(c=>learnedNames.has(stashNameKey(c.n))),...out.filter(c=>!learnedNames.has(stashNameKey(c.n)))].slice(0,6);
     return{...visual,n:visual?.n||candidates[0]?.n||null,score:visual?.score??1e9,candidates};
   }
   const GLK=Object.entries({'0':'.####.|##..##|##..##|##..##|##..##|##..##|##..##|.####.','1':'.##.|###.|.##.|.##.|.##.|.##.|.##.|####','2':'.####.|##..##|....##|...##.|..##..|.##...|##....|######','3':'.####.|##..##|....##|..###.|....##|....##|##..##|.####.','4':'....#.|...##.|..###.|.#.##.|#..##.|######|...##.|...##.','5':'.#####|.##...|.##...|.####.|....##|....##|##..##|.####.','6':'..###.|.##...|##....|#####.|##..##|##..##|##..##|.####.','7':'######|....##|...##.|...##.|..##..|..##..|.##...|.##...','8':'.####.|##..##|##..##|.####.|##..##|##..##|##..##|.####.','9':'.####.|##..##|##..##|##..##|.#####|....##|...##.|.###..',',':'##|##|##|#.'}).map(([c,t])=>({c,rows:t.split('|')}));
@@ -1210,7 +1216,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
 
   async function stashAnalyze(file){
     const msg=document.getElementById('stashMsg');msg.textContent='Wczytuję wspólną bazę i grafiki itemów…';
-    try{await Promise.race([loadRemoteStashTemplates(),new Promise(resolve=>setTimeout(resolve,2000))])}catch{}
+    try{await loadRemoteStashTemplates()}catch(e){stashCloudStatus('Wspólna baza: '+(e?.message||e)+'; używam pamięci lokalnej.','warn')}
     const lib=await (engine??=createEngine());if(!lib.length){resetEngine();msg.textContent='Nie udało się wczytać grafik itemów. Sprawdź dostęp do katalogu data/ oraz TibiaWiki.';return}
     const iconNames=lib.names;
     msg.textContent='Analizuję '+(file.name||'screen')+'… ('+lib.length+' wariantów ikon w indeksie)';await new Promise(r=>setTimeout(r,10));
@@ -1238,7 +1244,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const learnedStrong=!!(learnBest&&learnedGap>=5&&((learnBest.score<=2)||(learnBest.score<=8&&(learnBest.samples||1)>=2)));
       const visualGap=visualSecond?visualSecond.score-visualBest.score:999;
       const visualStrong=!!(visualBest&&visualBest.score<=24&&visualGap>=12);
-      const chosen=visualGap===0?null:visualStrong?visualBest:(learnedStrong?learnBest:null),good=!!chosen,best=chosen||mt.candidates?.[0]||null;
+      const chosen=learnedStrong&&learnBest.score<=2?learnBest:visualStrong?visualBest:learnedStrong?learnBest:null,good=!!chosen,best=chosen||mt.candidates?.[0]||null;
       if(!hasNum&&!(best&&best.score<=55)){skipped++;continue}
       tx.putImageData(im,0,0);
       const flags=[];if(num!=null&&(rd.bad||scale<1))flags.push('potwierdź ilość');if(!good)flags.push((mt.candidates||[]).some(x=>x.score<=85)?'potwierdź item':'nierozpoznany item');if(num==null)flags.push(hasNum?'nieczytelna liczba (odczyt: '+rd.s+')':'brak liczby');
