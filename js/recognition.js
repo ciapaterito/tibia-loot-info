@@ -79,7 +79,7 @@
     for(const e of entries){
       let eb=cache.get(e)??1e9;const occupancy=stashOccupancy(e),nameKey=spriteKey(e);
       const offsets=offsetsFor(e),L=offsets.length,rgb=e.rgb;
-      const required=Math.max(1,Math.ceil(L*.6));
+      const required=Math.max(1,Math.ceil(L*.45));
       const limit=cutoff();
       if(!cache.has(e))for(let step=0;step<16;step++){
         const offset=step^10,ox=offset&3,oy=offset>>2,base=oy*36+ox;
@@ -96,7 +96,8 @@
         if(cnt<required||sum>maxSum)continue;
         let mean=sum/cnt;if(mean>=eb||mean>cutoff())continue;
         let missing=0;for(const [x,y] of foreground){const xx=x-ox,yy=y-oy;if(xx<0||xx>=32||yy<0||yy>=32||!occupancy[yy*32+xx])missing++}
-        mean+=foreground.length>=20?45*missing/foreground.length:0;
+        mean+=foreground.length>=20?30*missing/foreground.length:0;
+        mean+=8*(1-cnt/L);
         if(mean<eb)eb=mean;
         if(eb===0)break;
       }
@@ -113,7 +114,7 @@
   function stashPixelMatchConfident(match){
     const best=match?.candidates?.[0];if(!best)return false;
     const second=match.candidates.find(x=>stashNameKey(x.n)!==stashNameKey(best.n)),gap=second?second.score-best.score:999;
-    return (best.score<=24&&gap>=12)||(best.score<=10&&gap>=6);
+    return (best.score<=24&&gap>=12)||(best.score<=10&&gap>=6)||(best.score<=18&&gap>=9);
   }
   function stashMatch(s,mask,lib){
     const ranked=stashRank(s,mask,lib),foreground=stashForeground(s,mask),cache=new Map();
