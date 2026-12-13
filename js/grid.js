@@ -43,6 +43,29 @@ function detectSlots(data, width, height) {
     }
     best.sort((a,b)=>a.y-b.y||a.x-b.x);
   }
+  // Keep the largest connected two-dimensional grid, not unrelated equipment
+  // and container slots. Tolerate one pixel of rounding at fractional scales.
+  const pitch=37*scale, steps=[...new Set([Math.floor(pitch),Math.ceil(pitch)])];
+  const byPos=new Map(best.map(c=>[c.y*width+c.x,c]));
+  const visited=new Set(), groups=[];
+  for(const start of best){
+    if(visited.has(start))continue;
+    const group=[start];visited.add(start);
+    for(let i=0;i<group.length;i++){
+      const {x,y}=group[i];
+      for(const k of steps)for(const [dx,dy] of [[k,0],[-k,0],[0,k],[0,-k]]){
+        const xx=x+dx,yy=y+dy;
+        if(xx<0||xx>=width||yy<0||yy>=height)continue;
+        const c=byPos.get(yy*width+xx);
+        if(c&&!visited.has(c)){visited.add(c);group.push(c);}
+      }
+    }
+    const xs=new Set(group.map(c=>c.x)),ys=new Set(group.map(c=>c.y));
+    if(xs.size>=3&&ys.size>=2)groups.push(group);
+  }
+  groups.sort((a,b)=>b.length-a.length);
+  if(!groups.length)return {slots:[]};
+  best=groups[0].sort((a,b)=>a.y-b.y||a.x-b.x);
   // Isolate each crop so OCR never reads a neighbouring slot or wraps across rows.
   const W=48, d=new Uint8ClampedArray(W*36*4*best.length), slots=[];
   // Recover the pixel phase when the entire screenshot was resized.
