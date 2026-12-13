@@ -399,16 +399,20 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       return {fields,resistances:[...resistances.entries()].map(([element,damageTaken])=>({element,damageTaken})),attacks,source:'TibiaWiki'};
     }catch{return null}
   }
+  function elementIcon(element){
+    const icons={physical:'⚔️',earth:'🌿',fire:'🔥',death:'💀',energy:'⚡',holy:'☀️',ice:'❄️',drown:'💧','life drain':'🩸',healing:'✚'};
+    return '<span class="damageIcon" aria-hidden="true">'+(icons[String(element).toLowerCase()]||'•')+'</span>';
+  }
   function renderCreatureResistances(rows){
     return '<div class="elementGrid">'+CREATURE_ELEMENTS.map(element=>{
       const row=(rows||[]).find(r=>r.element===element),v=row?.damageTaken==null?null:Number(row.damageTaken);
       const cls=v==null||!Number.isFinite(v)?'unknown':element==='healing'?'neutral':v<100?'resistant':v>100?'weak':'neutral';
-      return '<div class="elementTile '+cls+'"><span>'+esc(CREATURE_ELEMENT_LABELS[element]||element)+'</span><strong>'+(v==null||!Number.isFinite(v)?'—':esc(String(v))+'%')+'</strong></div>';
+      return '<div class="elementTile '+cls+'"><span>'+elementIcon(element)+esc(CREATURE_ELEMENT_LABELS[element]||element)+'</span><strong>'+(v==null||!Number.isFinite(v)?'—':esc(String(v))+'%')+'</strong></div>';
     }).join('')+'</div><div class="mini">Przyjmowane obrażenia: 100% = neutralnie, poniżej 100% = odporność, powyżej 100% = podatność.</div>';
   }
   function renderCreatureAttacks(rows){
     if(!Array.isArray(rows)||!rows.length)return '<div class="mini">TibiaWiki nie udostępniła tabeli ataków dla tego stworzenia.</div>';
-    return '<div class="creatureCombatWrap"><table class="creatureCombatTable"><thead><tr><th>Atak / zdolność</th><th>Obrażenia</th><th>Typ</th><th>Obszar / efekt</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.ability)+'</b></td><td>'+esc(r.damage||'—')+'</td><td>'+esc(r.element||'—')+'</td><td>'+esc([r.area,r.condition].filter(Boolean).join(' • ')||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+    return '<div class="creatureCombatWrap"><table class="creatureCombatTable"><thead><tr><th>Atak / zdolność</th><th>Obrażenia</th><th>Typ</th><th>Obszar / efekt</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.ability)+'</b></td><td>'+esc(r.damage||'—')+'</td><td>'+elementIcon(r.element)+esc(r.element||'—')+'</td><td>'+esc([r.area,r.condition].filter(Boolean).join(' • ')||'—')+'</td></tr>').join('')+'</tbody></table></div>';
   }
   function renderCreatureDetails(){
     const out=document.getElementById('creatureDetailsMain');if(!out)return;
@@ -434,7 +438,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const resistanceHtml=renderCreatureResistances(combat.resistances);
       const attackHtml=renderCreatureAttacks(combat.attacks);
       const combatNote=(!resistanceHtml||!combat.attacks?.length)?'<div class="creatureDataNote">Brak potwierdzonych danych dla części pól.</div>':'';
-      return '<div class="creatureDetailCard"><div class="creatureDetailHead">'+(validImg(c.image_url)?'<img src="'+esc(c.image_url)+'" alt="">':'')+'<div><div class="creatureDetailName">'+esc(c.name||m.name)+'</div><div class="creatureDetailMeta">'+esc(c.race||'')+' • '+esc(entry.version||API_VERSION)+'</div></div></div><div class="creatureStatGrid">'+stats.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='' ).map(x=>'<div class="creatureStat"><b>'+esc(typeof x[1]==='number'?nf.format(x[1]):String(x[1]))+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>'+(abilityHtml?'<div class="creaturePillGroup"><b>Możliwości</b><div class="toolPills">'+abilityHtml+'</div></div>':'')+(resistanceHtml?'<div class="creaturePillGroup"><b>Odporności i podatności na żywioły</b>'+resistanceHtml+'</div>':'')+(attackHtml?'<div class="creaturePillGroup"><b>Ataki i zdolności (z czego bije)</b>'+attackHtml+'</div>':'')+fallbackCombat+(combat.loot?.length?'<div class="creaturePillGroup"><b>Loot</b>'+creaturePills(combat.drops?.map(([item,amount,chance])=>[item,amount?'× '+amount:null,chance].filter(Boolean).join(' '))||combat.loot)+'</div>':'')+(combatNote?combatNote:'')+'<div class="creatureSource"><span class="mini">Dane bojowe: '+(combat.source?'TibiaWiki':'brak')+'</span><a class="sourceLink" href="'+wiki(combat.name||m.name)+'" target="_blank" rel="noopener noreferrer">Otwórz stronę stworzenia ↗</a></div></div>';
+      return '<div class="creatureDetailCard"><div class="creatureDetailHead">'+(validImg(c.image_url)?'<img src="'+esc(c.image_url)+'" alt="">':'')+'<div><div class="creatureDetailName">'+esc(c.name||m.name)+'</div><div class="creatureDetailMeta">'+esc(c.race||'')+' • '+esc(entry.version||API_VERSION)+'</div></div></div><div class="creatureStatGrid">'+stats.filter(x=>['HP','Experience','Armor','Mitigation','Speed','Bestiary kills','Charm Points','Max DMG (szac.)'].includes(x[0])).filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='' ).map(x=>'<div class="creatureStat"><b>'+esc(typeof x[1]==='number'?nf.format(x[1]):String(x[1]))+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>'+(resistanceHtml?'<div class="creaturePillGroup"><b>Odporności i podatności na żywioły</b>'+resistanceHtml+'</div>':'')+'<details class="mobExtra"><summary>Ataki i zdolności</summary>'+attackHtml+'</details><details class="mobExtra"><summary>Pozostałe statystyki</summary><div class="toolPills">'+stats.filter(x=>!['HP','Experience','Armor','Mitigation','Speed','Bestiary kills','Charm Points','Max DMG (szac.)'].includes(x[0])&&x[1]!=null&&x[1]!=='').map(x=>'<span class="toolPill">'+esc(x[0])+': '+esc(String(x[1]))+'</span>').join('')+abilityHtml+'</div>'+fallbackCombat+'</details>'+(combat.loot?.length?'<details class="mobExtra"><summary>Loot</summary>'+creaturePills(combat.drops?.map(([item,amount,chance])=>[item,amount?'× '+amount:null,chance].filter(Boolean).join(' '))||combat.loot)+'</details>':'')+(combatNote?combatNote:'')+'<div class="creatureSource"><span class="mini">Dane bojowe: '+(combat.source?'TibiaWiki':'brak')+'</span><a class="sourceLink" href="'+wiki(combat.name||m.name)+'" target="_blank" rel="noopener noreferrer">Otwórz stronę stworzenia ↗</a></div></div>';
     }).join('')+'</div>';
   }
   async function loadCreatureDetail(name){
