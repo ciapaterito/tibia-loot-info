@@ -20,8 +20,8 @@
     // as the TibiaWiki sprite frames instead of a misaligned 34x34 crop.
     // Estimate slot background from the outer ring, not from four inner corners.
     const border=[];
-    for(let i=0;i<36;i++){
-      for(const pos of [i,35*36+i,i*36, i*36+35]){const q=pos*3;border.push([s[q],s[q+1],s[q+2]])}
+    for(let i=3;i<33;i++){
+      for(const pos of [2*36+i,33*36+i,i*36+2, i*36+33]){const q=pos*3;border.push([s[q],s[q+1],s[q+2]])}
     }
     const med=k=>{const a=border.map(v=>v[k]).sort((a,b)=>a-b);return a[a.length>>1]};
     const br=med(0),bg=med(1),bb=med(2),color=new Uint16Array(8),shape=new Uint16Array(16);let count=0;
@@ -79,7 +79,7 @@
     for(const e of entries){
       let eb=cache.get(e)??1e9;const occupancy=stashOccupancy(e),nameKey=spriteKey(e);
       const offsets=offsetsFor(e),L=offsets.length,rgb=e.rgb;
-      const required=Math.min(30,Math.max(1,Math.ceil(L*.6)));
+      const required=Math.max(1,Math.ceil(L*.6));
       const limit=cutoff();
       if(!cache.has(e))for(let step=0;step<16;step++){
         const offset=step^10,ox=offset&3,oy=offset>>2,base=oy*36+ox;
@@ -100,7 +100,8 @@
         if(mean<eb)eb=mean;
         if(eb===0)break;
       }
-      if(eb<=cutoff())cache.set(e,eb);
+      // Scores pruned by a shortlist cutoff are not exact; recompute on wider passes.
+      if(eb===0)cache.set(e,eb);
       if(!Number.isFinite(eb)||eb>=1e9)continue;
       const existing=top.find(x=>spriteKey(x)===nameKey);
       if(existing){if(eb<existing.score){existing.score=eb;existing.img=e.img}}
@@ -112,7 +113,7 @@
   function stashPixelMatchConfident(match){
     const best=match?.candidates?.[0];if(!best)return false;
     const second=match.candidates.find(x=>stashNameKey(x.n)!==stashNameKey(best.n)),gap=second?second.score-best.score:999;
-    return best.score<=24&&gap>=12;
+    return (best.score<=24&&gap>=12)||(best.score<=10&&gap>=6);
   }
   function stashMatch(s,mask,lib){
     const ranked=stashRank(s,mask,lib),foreground=stashForeground(s,mask),cache=new Map();
@@ -123,7 +124,7 @@
     if(exactBest&&exactBest.score<=2&&(!exactSecond||exactSecond.score-exactBest.score>=12))return{...match,searchMode:'fast'};
     // Pass 2: broaden the name pool, retaining every available GIF frame per item.
     match=compare(ranked(1600));
-    if(stashPixelMatchConfident(match))return{...match,searchMode:'expanded'};
+    if(match.score<=2&&stashPixelMatchConfident(match))return{...match,searchMode:'expanded'};
     // Pass 3: no candidate is discarded. This is the accuracy fallback for unusual items.
     return{...compare(lib),searchMode:'full'};
   }
