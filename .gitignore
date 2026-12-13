@@ -1,0 +1,3 @@
+__pycache__/
+.ruff_cache/
+data/stash-v2.bin

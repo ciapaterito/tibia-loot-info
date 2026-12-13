@@ -77,7 +77,8 @@ jobs:
       - name: Złóż stronę (bez state.json - to plik roboczy skryptu)
         run: |
           mkdir -p _site
-          cp index.html _site/
+          python scripts/pack_index.py
+          cp -r index.html app.css js _site/
           if [ -d data ]; then rsync -a --exclude 'state.json' data/ _site/data/; fi
           du -sh _site
 

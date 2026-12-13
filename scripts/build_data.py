@@ -746,7 +746,7 @@ def main():
         for race, v in prev_loot.items():
             loot.setdefault(race, v)
 
-    universe = sorted({it for lst in loot.values() for it in lst})
+    universe = sorted(set(prev_item_map) | {it for lst in loot.values() for it in lst})
     log(f"      unikalnych itemów: {len(universe)}")
 
     # ---- 4) itemy: NPC i ceny (best effort, przyrostowo)
@@ -913,7 +913,10 @@ def main():
             entry["s"] = [[npc_idx[(s["name"], s["city"] or "")], s["price"]] for s in rows]
         if n in item_img:
             entry["i"] = item_img[n]
-        if entry:
+        previous = prev_items.get("items", {}).get(n, {})
+        if previous.get("i") and "i" not in entry:
+            entry["i"] = previous["i"]
+        if entry or n in prev_item_map:
             items_out[n] = entry
 
     write_json(out / "creatures.json", {"v": 1, "boosted": boosted, "list": creatures_out})
