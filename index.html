@@ -518,7 +518,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   function renderMobsTab(){const out=document.getElementById('mobsView');if(!out)return;out.innerHTML=state.mobs.length?'<div class="stack">'+state.mobs.map(m=>'<div class="npc"><div class="npcTop"><div><div class="npcName"><a class="sourceLink" href="'+wiki(m.name)+'" target="_blank" rel="noopener noreferrer">'+esc(m.name)+'</a></div><div class="npcMeta">'+(m.loading?'ładowanie…':m.error?esc(m.error):esc(state.creatures.get(m.name)?.source||'dane'))+'</div></div><span class="sourceTag">'+(m.error?'Błąd':m.loading?'Ładowanie':'OK')+'</span></div></div>').join('')+'</div>':'<div class="modernEmpty">Brak wybranych mobów.</div>'}
   function creaturePills(values){return Array.isArray(values)&&values.length?'<div class="toolPills">'+values.map(v=>'<span class="toolPill">'+esc(v)+'</span>').join('')+'</div>':'<span class="mini">Brak danych</span>'}
   const CREATURE_ELEMENTS=['physical','earth','fire','death','energy','holy','ice','drown','life drain','healing'];
-  const CREATURE_ELEMENT_LABELS={physical:'Fizyczne',earth:'Ziemia',fire:'Ogień',death:'Śmierć',energy:'Energ ia',holy:'Świętość',ice:'Lód',drown:'Utonięcie','life drain':'Wysysanie życia',healing:'Leczenie'};
+  const CREATURE_ELEMENT_LABELS={physical:'Fizyczne',earth:'Ziemia',fire:'Ogień',death:'Śmierć',energy:'Energia',holy:'Świętość',ice:'Lód',drown:'Utonięcie','life drain':'Wysysanie życia',healing:'Leczenie'};
   function wikiCellText(el){
     if(!el)return'';
     const text=String(el.textContent||'').replace(/\s+/g,' ').trim();
@@ -609,16 +609,16 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       if(!entry)return '<div class="creatureDetailCard"><b>'+esc(m.name)+'</b><div class="mini">Dane szczegółowe nie zostały jeszcze pobrane.</div></div>';
       if(entry.status==='loading')return '<div class="creatureDetailCard"><b>'+esc(m.name)+'</b><div class="mini">Pobieram szczegóły z TibiaData…</div></div>';
       if(entry.status==='error')return '<div class="creatureDetailCard"><b>'+esc(m.name)+'</b><div class="status warn">Nie udało się pobrać szczegółów: '+esc(entry.error||'błąd API')+'</div></div>';
-      const c=entry.data||{},wiki=entry.wiki||{},stats=[['HP',c.hitpoints],['Experience',c.experience_points],['Loot',Array.isArray(c.loot_list)?c.loot_list.length:null]];
+      const c=entry.data||{},combat=entry.wiki||{},stats=[['HP',c.hitpoints],['Experience',c.experience_points],['Loot',Array.isArray(c.loot_list)?c.loot_list.length:null]];
       if(c.be_summoned===true&&Number(c.summoned_mana)>0)stats.push(['Mana summon',c.summoned_mana]);
       if(c.be_convinced===true&&Number(c.convinced_mana)>0)stats.push(['Mana convince',c.convinced_mana]);
       const abilities=[['Summon',c.be_summoned],['Convince',c.be_convinced],['Paralyze',c.be_paralysed],['Widzenie niewidzialnych',c.see_invisible],['Lootable',c.is_lootable]];
       const abilityHtml=abilities.filter(x=>typeof x[1]==='boolean').map(x=>'<span class="toolPill">'+esc(x[0])+': '+(x[1]?'tak':'nie')+'</span>').join('');
       const fallbackCombat=[['Całkowita odporność',c.immune],['Odporność na',c.strong],['Podatność na',c.weakness],['Leczy się od',c.healed]].filter(x=>Array.isArray(x[1])&&x[1].length).map(x=>'<div class="creaturePillGroup"><b>'+esc(x[0])+'</b>'+creaturePills(x[1])+'</div>').join('');
-      const resistanceHtml=renderCreatureResistances(wiki.resistances);
-      const attackHtml=renderCreatureAttacks(wiki.attacks);
-      const combatNote=(!resistanceHtml||!wiki.attacks?.length)?'<div class="creatureDataNote">TibiaData v5 nie udostępnia procentowych odporności ani tabeli ataków. Rozszerzone dane bojowe są pobierane osobno z TibiaWiki; brak sekcji oznacza, że wiki nie zwróciła jej dla tej strony.</div>':'';
-      return '<div class="creatureDetailCard"><div class="creatureDetailHead">'+(validImg(c.image_url)?'<img src="'+esc(c.image_url)+'" alt="">':'')+'<div><div class="creatureDetailName">'+esc(c.name||m.name)+'</div><div class="creatureDetailMeta">'+esc(c.race||'')+' • TibiaData '+esc(entry.version||API_VERSION)+'</div></div></div><div class="creatureStatGrid">'+stats.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='' ).map(x=>'<div class="creatureStat"><b>'+esc(nf.format(x[1]))+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>'+(c.description?'<div class="creatureText">'+esc(c.description)+'</div>':'')+(c.behaviour?'<div class="creaturePillGroup"><b>Zachowanie</b><div class="creatureText">'+esc(c.behaviour)+'</div></div>':'')+(abilityHtml?'<div class="creaturePillGroup"><b>Możliwości</b><div class="toolPills">'+abilityHtml+'</div></div>':'')+(resistanceHtml?'<div class="creaturePillGroup"><b>Odporności i podatności na żywioły</b>'+resistanceHtml+'</div>':'')+(attackHtml?'<div class="creaturePillGroup"><b>Ataki i zdolności (z czego bije)</b>'+attackHtml+'</div>':'')+fallbackCombat+(combatNote?combatNote:'')+'<div class="creatureSource"><span class="mini">Dane bojowe: '+(wiki.source?'TibiaWiki':'brak')+'</span><a class="sourceLink" href="'+wiki(m.name)+'" target="_blank" rel="noopener noreferrer">Otwórz stronę stworzenia ↗</a></div></div>';
+      const resistanceHtml=renderCreatureResistances(combat.resistances);
+      const attackHtml=renderCreatureAttacks(combat.attacks);
+      const combatNote=(!resistanceHtml||!combat.attacks?.length)?'<div class="creatureDataNote">TibiaData v5 nie udostępnia procentowych odporności ani tabeli ataków. Rozszerzone dane bojowe są pobierane osobno z TibiaWiki; brak sekcji oznacza, że wiki nie zwróciła jej dla tej strony.</div>':'';
+      return '<div class="creatureDetailCard"><div class="creatureDetailHead">'+(validImg(c.image_url)?'<img src="'+esc(c.image_url)+'" alt="">':'')+'<div><div class="creatureDetailName">'+esc(c.name||m.name)+'</div><div class="creatureDetailMeta">'+esc(c.race||'')+' • TibiaData '+esc(entry.version||API_VERSION)+'</div></div></div><div class="creatureStatGrid">'+stats.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='' ).map(x=>'<div class="creatureStat"><b>'+esc(nf.format(x[1]))+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>'+(c.description?'<div class="creatureText">'+esc(c.description)+'</div>':'')+(c.behaviour?'<div class="creaturePillGroup"><b>Zachowanie</b><div class="creatureText">'+esc(c.behaviour)+'</div></div>':'')+(abilityHtml?'<div class="creaturePillGroup"><b>Możliwości</b><div class="toolPills">'+abilityHtml+'</div></div>':'')+(resistanceHtml?'<div class="creaturePillGroup"><b>Odporności i podatności na żywioły</b>'+resistanceHtml+'</div>':'')+(attackHtml?'<div class="creaturePillGroup"><b>Ataki i zdolności (z czego bije)</b>'+attackHtml+'</div>':'')+fallbackCombat+(combatNote?combatNote:'')+'<div class="creatureSource"><span class="mini">Dane bojowe: '+(combat.source?'TibiaWiki':'brak')+'</span><a class="sourceLink" href="'+wiki(m.name)+'" target="_blank" rel="noopener noreferrer">Otwórz stronę stworzenia ↗</a></div></div>';
     }).join('')+'</div>';
   }
   async function loadCreatureDetail(name){
@@ -1349,10 +1349,19 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     }
     return out;
   }
+  const stashOccupancyCache=new WeakMap();
+  function stashOccupancy(e){let bits=stashOccupancyCache.get(e);if(!bits){bits=new Uint8Array(1024);for(const i of e.idx)bits[i]=1;stashOccupancyCache.set(e,bits)}return bits}
+  function stashForeground(s,mask){
+    const samples=[];for(let y=2;y<34;y++)for(let x=2;x<34;x++)if(x<=3||x>=32||y<=3||y>=32){const p=y*36+x;if(!mask[p])samples.push(p*3)}
+    const med=k=>{const a=samples.map(p=>s[p+k]).sort((a,b)=>a-b);return a[a.length>>1]??0};
+    const r=med(0),g=med(1),b=med(2),out=[];
+    for(let y=4;y<32;y++)for(let x=4;x<32;x++){const p=y*36+x,q=p*3;if(!mask[p]&&Math.abs(s[q]-r)+Math.abs(s[q+1]-g)+Math.abs(s[q+2]-b)>85)out.push([x,y])}
+    return out;
+  }
   function stashMatchEntries(s,mask,entries){
-    const top=[],cutoff=()=>top.length>=6?top[top.length-1].score:1e9;
+    const foreground=stashForeground(s,mask),top=[],cutoff=()=>top.length>=6?top[top.length-1].score:1e9;
     for(const e of entries){
-      let eb=1e9;
+      let eb=1e9;const occupancy=stashOccupancy(e),nameKey=stashNameKey(e.n);
       for(let oy=0;oy<4;oy++)for(let ox=0;ox<4;ox++){
         let sum=0,cnt=0,limit=cutoff();
         for(let j=0;j<e.idx.length;j++){
@@ -1364,10 +1373,13 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
           if(sum>limit*e.idx.length)break;
         }
         if(cnt<30||sum>cutoff()*e.idx.length)continue;
-        const mean=sum/cnt;if(mean<eb)eb=mean;
+        let mean=sum/cnt;if(mean>=eb||mean>cutoff())continue;
+        let missing=0;for(const [x,y] of foreground){const xx=x-ox,yy=y-oy;if(xx<0||xx>=32||yy<0||yy>=32||!occupancy[yy*32+xx])missing++}
+        mean+=foreground.length>=20?45*missing/foreground.length:0;
+        if(mean<eb)eb=mean;
       }
       if(!Number.isFinite(eb)||eb>=1e9)continue;
-      const existing=top.find(x=>x.n===e.n);
+      const existing=top.find(x=>stashNameKey(x.n)===nameKey);
       if(existing){if(eb<existing.score){existing.score=eb;existing.img=e.img}}
       else if(top.length<6||eb<cutoff())top.push({n:e.n,score:eb,img:e.img});
       top.sort((a,b)=>a.score-b.score);if(top.length>6)top.length=6;
@@ -1376,13 +1388,13 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   }
   function stashPixelMatchConfident(match){
     const best=match?.candidates?.[0];if(!best)return false;
-    const second=match.candidates.find(x=>x.n!==best.n),gap=second?second.score-best.score:999;
+    const second=match.candidates.find(x=>stashNameKey(x.n)!==stashNameKey(best.n)),gap=second?second.score-best.score:999;
     return best.score<=24&&gap>=12;
   }
   function stashMatch(s,mask,lib){
     // Pass 1: quick shortlist, but retain up to 8 actual GIF frames per name.
     let match=stashMatchEntries(s,mask,stashQuickCandidates(s,mask,lib,256,8));
-    const exactBest=match.candidates?.[0],exactSecond=match.candidates?.find(x=>x.n!==exactBest?.n);
+    const exactBest=match.candidates?.[0],exactSecond=match.candidates?.find(x=>stashNameKey(x.n)!==stashNameKey(exactBest?.n));
     if(exactBest&&exactBest.score<=2&&(!exactSecond||exactSecond.score-exactBest.score>=12))return{...match,searchMode:'fast'};
     // Pass 2: broaden the name pool, retaining every available GIF frame per item.
     match=stashMatchEntries(s,mask,stashQuickCandidates(s,mask,lib,1600,8));
@@ -1425,7 +1437,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       if(visual.searchMode==='expanded')expandedMatches++;else if(visual.searchMode==='full')fullMatches++;
       const learnBest=learned[0]||null,learnSecond=learned.find(x=>stashNameKey(x.n)!==stashNameKey(learnBest?.n)),visualBest=visual.candidates?.[0]||null,visualSecond=visual.candidates?.find(x=>stashNameKey(x.n)!==stashNameKey(visualBest?.n));
       const learnedGap=learnSecond?learnSecond.score-learnBest.score:999;
-      const learnedStrong=!!(learnBest&&((learnBest.score<=2)||(learnBest.score<=8&&(learnBest.samples||1)>=2&&learnedGap>=5)));
+      const learnedStrong=!!(learnBest&&learnedGap>=5&&((learnBest.score<=2)||(learnBest.score<=8&&(learnBest.samples||1)>=2)));
       const visualGap=visualSecond?visualSecond.score-visualBest.score:999;
       const visualStrong=!!(visualBest&&visualBest.score<=24&&visualGap>=12);
       const chosen=visualStrong?visualBest:(learnedStrong?learnBest:null),good=!!chosen,best=chosen||mt.candidates?.[0]||null;
