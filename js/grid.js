@@ -1,0 +1,81 @@
+// Locate L-shaped corners once, then vote for adjacent cells at common UI scales.
+function detectSlots(data, width, height) {
+  const dark = new Uint8Array(width * height);
+  for (let i=0; i<dark.length; i++) {
+    const p=i*4;
+    dark[i]=Math.max(data[p],data[p+1],data[p+2])<=40;
+  }
+  const corners=[], lookup=new Set();
+  for(let y=0;y+24<height;y++) for(let x=0;x+24<width;x++) {
+    const i=y*width+x;
+    if(!dark[i] || (x && dark[i-1]) || (y && dark[i-width])) continue;
+    let length=1;
+    while(length<74 && x+length<width && y+length<height &&
+          dark[i+length] && dark[i+length*width]) length++;
+    if(length>=24){corners.push({x,y,length});lookup.add(i)}
+  }
+  let best=[], scale=1;
+  for(const factor of [1,1.25,1.5,1.75,2,.75]){
+    const pitch=37*factor;
+    const steps=[...new Set([Math.floor(pitch),Math.ceil(pitch)])];
+    const linked=corners.filter(({x,y,length})=>{
+      if(length<Math.floor(33*factor)||x+Math.round(36*factor)>width||y+Math.round(36*factor)>height)return false;
+      const i=y*width+x;
+      return steps.some(k=>(x>=k&&lookup.has(i-k))||(x+k<width&&lookup.has(i+k))) ||
+             steps.some(k=>lookup.has(i-k*width)||lookup.has(i+k*width));
+    });
+    if(linked.length>best.length){best=linked;scale=factor}
+  }
+  if(best.length<2)return {slots:[]};
+  // At 75% nearest-neighbour scaling can erase a one-pixel vertical border.
+  // Extend an established row only where a full horizontal stroke remains.
+  if(scale===.75){
+    const found=new Set(best.map(({x,y})=>y*width+x));
+    for(const {x,y} of [...best])for(const direction of [-1,1]){
+      const xx=x+28*direction;
+      if(xx<0||xx+27>width||y+27>height)continue;
+      if([-1,0,1].some(k=>found.has(y*width+xx+k)))continue;
+      let hits=0;
+      for(let k=0;k<26;k++)hits+=dark[y*width+xx+k];
+      if(hits>=24&&dark[(y+1)*width+xx+12]===0){
+        found.add(y*width+xx);best.push({x:xx,y});
+      }
+    }
+    best.sort((a,b)=>a.y-b.y||a.x-b.x);
+  }
+  // Isolate each crop so OCR never reads a neighbouring slot or wraps across rows.
+  const W=48, d=new Uint8ClampedArray(W*36*4*best.length), slots=[];
+  // Recover the pixel phase when the entire screenshot was resized.
+  const fx=width/Math.round(width/scale),fy=height/Math.round(height/scale);
+  const sample=(origin,i,factor)=>{
+    const start=Math.round(origin/factor);
+    return Math.round(start*factor)===origin?
+      Math.floor((start+i+.5)*factor):origin+Math.floor((i+.5)*scale);
+  };
+  const warps=[];
+  const phase=(origin,factor)=>Array.from({length:36},(_,i)=>
+    Math.floor((sample(origin,i,factor)+.5)/factor)-Math.round(origin/factor));
+  function possible(origin,factor,extent){
+    const choices=[];
+    for(const size of [Math.floor(extent/scale),Math.ceil(extent/scale)]){
+      const step=size/extent,base=Math.round(origin*step);
+      let value=step/2;
+      for(let j=0;j<origin;j++)value+=step;
+      const coords=[];
+      for(let j=0;j<=28;j++){coords.push(Math.floor(value)-base);value+=step}
+      for(const delta of [0,-1,1])choices.push(Array.from({length:36},(_,i)=>
+        (coords[sample(origin,i,factor)-origin]??i)+delta));
+    }
+    return choices;
+  }
+  best.forEach(({x,y},i)=>{
+    if(scale<1)warps.push({x:phase(x,fx),y:phase(y,fy),xs:possible(x,fx,width),ys:possible(y,fy,height)});
+    slots.push([8,36*i]);
+    for(let v=0;v<36;v++)for(let u=0;u<36;u++){
+      const src=(Math.min(height-1,sample(y,v,fy))*width+Math.min(width-1,sample(x,u,fx)))*4;
+      const dest=((36*i+v)*W+8+u)*4;
+      for(let k=0;k<4;k++)d[dest+k]=data[src+k];
+    }
+  });
+  return {slots,d,W,scale,warps};
+}
