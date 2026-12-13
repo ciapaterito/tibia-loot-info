@@ -205,3 +205,23 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:none;border
 
 /* Compact data-first views */
 .creatureDetailGrid{grid-template-columns:1fr;gap:16px}.creatureDetailCard{padding:16px}.creatureStatGrid{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:5px}.creatureStat{padding:7px 9px;min-width:0}.creatureStat b{font-size:14px;overflow-wrap:anywhere}.creatureStat span{font-size:11px}.creatureDetailName{font-size:20px}.creaturePillGroup>b{font-size:13px;margin:12px 0 7px}.elementGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(85px,1fr));gap:5px;margin-bottom:6px}.elementTile{padding:8px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);text-align:center}.elementTile span{display:block;font-size:11px;color:var(--muted)}.elementTile strong{font-size:19px;font-variant-numeric:tabular-nums}.elementTile.resistant strong{color:#7eb9ff}.elementTile.weak strong{color:#f5ba66}.elementTile.unknown strong{color:var(--muted)}.creatureCombatTable{font-size:13px;min-width:0}.creatureCombatTable th{font-size:11px}.stashDrop{padding:13px 10px}.stashSummary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}.stashSummary>span{padding:6px 12px;border:1px solid var(--border);border-radius:7px;background:var(--surface2);font-size:12px}.stashSummary b{font-size:16px;margin-left:6px}.stashSummary label{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12px}.stashWrapT{max-height:76vh}.stashTbl{margin-top:0;font-size:12px}.stashTbl thead th{position:sticky;top:0;background:var(--surface2);z-index:1}.stashTbl td,.stashTbl th{padding:3px 6px}.stashTbl input{padding:4px 6px;font-size:12px}.stashTbl input.ct{width:74px}.stashTbl td:nth-child(4){width:130px}.stashAlternatives{margin-top:2px;gap:3px}.stashAlternative{padding:2px 5px;font-size:11px}.stashLearningNote{padding:5px 8px;margin:5px 0}.stashTbl tr.warn{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+
+/* Compact creature comparison */
+#appCreatureDetails{max-width:none;width:100%}
+body:has(#appCreatureDetails[style*="block"]) .wrap{max-width:1800px;width:96%}
+#creatureDetailsMain .creatureDetailGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+#creatureDetailsMain .creatureDetailCard{min-width:0;padding:12px}
+#creatureDetailsMain .creatureStatGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#creatureDetailsMain .creatureStat{padding:6px;min-width:0}
+#creatureDetailsMain .elementGrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+#creatureDetailsMain .elementTile{padding:5px 2px;min-width:0}
+#creatureDetailsMain .elementTile span{font-size:10px}
+#creatureDetailsMain .damageIcon{display:inline-block;font-size:15px;margin-right:3px}
+#creatureDetailsMain .elementTile .damageIcon{display:block;margin:0 auto 2px;font-size:18px}
+#creatureDetailsMain .elementTile.weak strong{color:#79db9c}
+#creatureDetailsMain .elementTile.resistant strong{color:#ff8585}
+#creatureDetailsMain .mobExtra{border-top:1px solid #ffffff20;margin-top:8px;padding:8px 0}
+#creatureDetailsMain .mobExtra summary{cursor:pointer;font-weight:600}
+#creatureDetailsMain .creatureCombatWrap{overflow:auto}
+@media(max-width:1100px){#creatureDetailsMain .creatureDetailGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#creatureDetailsMain .creatureDetailGrid{grid-template-columns:1fr}}
