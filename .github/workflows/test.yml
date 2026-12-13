@@ -1,0 +1,24 @@
+name: Regression checks
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install Pillow==11.3.0
+      - run: python -m compileall -q scripts
+      - run: for file in js/*.js; do node --check "$file"; done
+      - run: python scripts/pack_index.py && node tests/regression.cjs
+      - run: python scripts/build_stash_index.py --extended
+      - run: python scripts/pack_index.py --extended && EXTENDED=1 node tests/regression.cjs
+      - run: python tests/screens.py
+      - run: node tests/library.cjs
+      - run: npm install --no-save --ignore-scripts @electric-sql/pglite@0.6.3 && node tests/corrections.cjs

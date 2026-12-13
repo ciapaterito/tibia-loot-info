@@ -1,0 +1,36 @@
+name: Publish isolated beta
+on:
+  push:
+    branches: [feature/loot-quality]
+concurrency:
+  group: loot-beta
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install Pillow==11.3.0
+      - run: python scripts/build_beta.py
+      - run: EXTENDED=1 node tests/regression.cjs
+      - name: Publish only the validated beta directory
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f _beta
+          tree=$(git write-tree --prefix=_beta/)
+          parents=()
+          if git ls-remote --exit-code origin refs/heads/beta-static; then
+            git fetch --depth=1 origin refs/heads/beta-static
+            parents=(-p FETCH_HEAD)
+          fi
+          revision=$(git commit-tree "$tree" "${parents[@]}" -m "Beta $GITHUB_SHA")
+          git push origin "$revision:refs/heads/beta-static"
