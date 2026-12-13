@@ -423,7 +423,31 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   function suggestions(q,catalog,type){const base=catalog.map(n=>({n,s:fuzzyAny(q,n,type)})).filter(x=>x.s>=0).sort((a,b)=>b.s-a.s).slice(0,14);const al=[];for(const [k,v] of Object.entries(aliases))if(q.toLowerCase().includes(k))v.forEach(n=>{if(!base.some(x=>x.n===n))al.push({n,s:850})});for(const x of al)base.push(x);if(!base.length&&q.length>=3)base.push({n:q,s:50,custom:true});return base.slice(0,16)}
   function showSuggestions(inputId,boxId,catalog,type){const q=document.getElementById(inputId)?.value.trim()||'',box=document.getElementById(boxId);if(!box)return;if(!q){box.style.display='none';return}const a=suggestions(q,catalog,type);box.innerHTML=a.map(x=>'<div class="suggestion" data-suggest="'+encodeURIComponent(x.n)+'" data-custom="'+(x.custom?'1':'0')+'">'+imgTag(type,x.n,'suggestionThumb')+'<div><b>'+esc(x.n)+'</b><div class="mini">'+(x.custom?'spróbuj jako pełną nazwę':type==='item'?'sprawdź cenę NPC':'dodaj do listy')+'</div></div></div>').join('');box.style.display=a.length?'block':'none';box.firstElementChild?.classList.add('active');box.querySelectorAll('[data-suggest]').forEach(b=>b.addEventListener('click',()=>{const n=decodeURIComponent(b.dataset.suggest);box.style.display='none';document.getElementById(inputId).value='';type==='mob'?addMob(n):showPrice(n)}))}
   function showCreatureSuggestions(q){showSuggestions('mobSearch','mobSuggestions',creatureCatalog,'mob')}
-  function showItemSuggestions(q){const cat=()=>[...itemCatalog,...remoteItems].filter(x=>!nonItem(x));showSuggestions('itemSearch','itemSuggestions',cat(),'item');clearTimeout(remoteT);const s=String(q||'').trim();if(s.length<2)return;remoteT=setTimeout(async()=>{try{const d=await apiJson(F+'/api.php?action=opensearch&format=json&origin=*&namespace=0&limit=15&search='+encodeURIComponent(s),8000,1);const t=await dropNonItems((d?.[1]||[]).filter(x=>x&&!nonItem(x)));if(t.length){remoteItems=[...new Set([...remoteItems,...t])].slice(-400);if(document.getElementById('itemSearch').value.trim()===s)showSuggestions('itemSearch','itemSuggestions',cat(),'item')}}catch{}},300)}
+  function showItemSuggestions(q){
+    const cat=()=>[...itemCatalog,...remoteItems].filter(x=>!nonItem(x));
+    showSuggestions('itemSearch','itemSuggestions',cat(),'item');
+    clearTimeout(remoteT);
+    const s=String(q||'').trim();if(s.length<2)return;
+    remoteT=setTimeout(async()=>{
+      try{
+        // OpenSearch podpowiada głównie nazwy zaczynające się od wpisanego tekstu.
+        // Szukaj więc także słowa wewnątrz tytułu, np. „Timira” -> „Piece of Timira's Sensors”.
+        const url=F+'/api.php?action=query&list=search&format=json&origin=*&srnamespace=0&srlimit=30&srsearch='+encodeURIComponent('intitle:'+s);
+        const d=await apiJson(url,8000,1);
+        let titles=(d?.query?.search||[]).map(x=>String(x?.title||'').trim()).filter(Boolean);
+        let t=await dropNonItems([...new Set(titles)].filter(x=>!nonItem(x)));
+        // Zostaw OpenSearch jako dodatkowy fallback dla tytułów, których search API nie zwróci.
+        if(!t.length){
+          const od=await apiJson(F+'/api.php?action=opensearch&format=json&origin=*&namespace=0&limit=15&search='+encodeURIComponent(s),8000,1);
+          t=await dropNonItems((od?.[1]||[]).filter(x=>x&&!nonItem(x)));
+        }
+        if(t.length){
+          remoteItems=[...new Set([...remoteItems,...t])].slice(-600);
+          if(document.getElementById('itemSearch').value.trim()===s)showSuggestions('itemSearch','itemSuggestions',cat(),'item');
+        }
+      }catch{}
+    },250);
+  }
   function mobCard(m,i){return'<span class="modernMobChip">'+imgTag('mob',m.name,'')+'<span class="chipName">'+esc(m.name)+'</span>'+(m.loading?'<span class="mini">…</span>':m.error?'<span class="mini bad" title="'+esc(m.error)+'">!</span>':'')+'<button data-remove-mob="'+i+'" title="Usuń">×</button></span>'}
   function renderMobs(){const el=document.getElementById('selectedMobs');if(!el)return;el.innerHTML=state.mobs.length?state.mobs.map(mobCard).join(''):'<div class="modernEmpty">Dodaj potwora wyszukiwarką powyżej.</div>';el.querySelectorAll('[data-remove-mob]').forEach(b=>b.addEventListener('click',()=>{state.mobs.splice(+b.dataset.removeMob,1);renderAll()}))}
   function lootRows(){const map=new Map();for(const m of state.mobs){const d=state.creatures.get(m.name);if(!d||m.error)continue;for(const l of d.loot||[]){if(junkItem(l.item))continue;if(!map.has(l.item))map.set(l.item,{item:l.item,mobs:[],expected:0});const r=map.get(l.item);if(!r.mobs.includes(m.name))r.mobs.push(m.name);if(l.expected!==null&&l.expected!==undefined)r.expected+=l.expected}}return[...map.values()]}
@@ -589,15 +613,26 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   const stashFind=fp=>{let bd=1e9,bn=null;for(const e of LEARN){const d=fpDist(fp,e.fp);if(d<bd){bd=d;bn=e.n}}return bd<=8?bn:null};
   const stashLearn=r=>{if(!r.fp||!r.item)return;const i=LEARN.findIndex(e=>fpDist(e.fp,r.fp)<=4);if(i>=0)LEARN[i]={fp:r.fp,n:r.item};else LEARN.push({fp:r.fp,n:r.item});if(LEARN.length>1200)LEARN.shift();try{localStorage.setItem(LKEY,JSON.stringify(LEARN))}catch{}};
   const GLK=Object.entries({'0':'.####.|##..##|##..##|##..##|##..##|##..##|##..##|.####.','1':'.##.|###.|.##.|.##.|.##.|.##.|.##.|####','2':'.####.|##..##|....##|...##.|..##..|.##...|##....|######','3':'.####.|##..##|....##|..###.|....##|....##|##..##|.####.','4':'....#.|...##.|..###.|.#.##.|#..##.|######|...##.|...##.','5':'.#####|.##...|.##...|.####.|....##|....##|##..##|.####.','6':'..###.|.##...|##....|#####.|##..##|##..##|##..##|.####.','7':'######|....##|...##.|...##.|..##..|..##..|.##...|.##...','8':'.####.|##..##|##..##|.####.|##..##|##..##|##..##|.####.','9':'.####.|##..##|##..##|##..##|.#####|....##|...##.|.###..',',':'##|##|##|#.'}).map(([c,t])=>({c,rows:t.split('|')}));
-  const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src});
+  const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=rej;im.src=src});
 
-  // ---- wszystkie klatki grafiki (pryzmy stackowalnych itemów to dalsze klatki animowanego WebP) ----
+  // ---- Klatki ikon: TibiaWiki udostępnia grafiki w różnych formatach i rozmiarach ----
   const canFrames=typeof ImageDecoder!=='undefined';
+  const imageMime=url=>{const x=String(url||'').split('?')[0].toLowerCase();return x.endsWith('.gif')?'image/gif':x.endsWith('.png')?'image/png':x.endsWith('.jpg')||x.endsWith('.jpeg')?'image/jpeg':x.endsWith('.avif')?'image/avif':'image/webp'};
   async function itemFrames(url,cx){
     if(!canFrames)return null;
-    try{const dec=new ImageDecoder({data:await(await fetch(url)).arrayBuffer(),type:'image/webp'});await dec.tracks.ready;const n=dec.tracks.selectedTrack.frameCount,out=[];
-      for(let i=0;i<n;i++){const{image}=await dec.decode({frameIndex:i});if(image.displayWidth!==32||image.displayHeight!==32){image.close();dec.close();return null}cx.clearRect(0,0,32,32);cx.drawImage(image,0,0);out.push(cx.getImageData(0,0,32,32).data);image.close()}
-      dec.close();return out}catch{return null}}
+    let dec=null;
+    try{
+      const response=await fetch(url,{mode:'cors',credentials:'omit',cache:'force-cache'});if(!response.ok)return null;
+      const type=(response.headers.get('content-type')||'').split(';')[0].trim()||imageMime(url);
+      dec=new ImageDecoder({data:await response.arrayBuffer(),type});await dec.tracks.ready;
+      const track=dec.tracks.selectedTrack,n=Math.min(track?.frameCount||0,24),out=[];
+      for(let i=0;i<n;i++){
+        const{image}=await dec.decode({frameIndex:i});
+        if(!image.displayWidth||!image.displayHeight||Math.abs(image.displayWidth/image.displayHeight-1)>.15){image.close();continue}
+        cx.clearRect(0,0,32,32);cx.drawImage(image,0,0,32,32);out.push(cx.getImageData(0,0,32,32).data);image.close();
+      }
+      dec.close();return out.length?out:null;
+    }catch{try{dec?.close()}catch{}return null}}
   function stashEntry(n,img,d,seen,fi){
     const idx=[],rgb=[];let ws=0;
     for(let i=0;i<1024;i++)if(d[i*4+3]>=128){idx.push(i);rgb.push(d[i*4],d[i*4+1],d[i*4+2]);ws+=(i+1)*(d[i*4]+2*d[i*4+1]+3*d[i*4+2])}
@@ -605,17 +640,35 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     const L=idx.length,ord=Array.from({length:L},(_,i)=>i);let r=L*2654435761>>>0;
     for(let i=L-1;i>0;i--){r=(Math.imul(r,1664525)+1013904223)>>>0;const j=r%(i+1);const t=ord[i];ord[i]=ord[j];ord[j]=t}
     return{n,img,f:fi,idx:Uint16Array.from(ord,i=>idx[i]),rgb:Uint8Array.from(ord.flatMap(i=>[rgb[i*3],rgb[i*3+1],rgb[i*3+2]])),key}}
+  const stashExtraImages=new Map();
   async function stashImageFallbacks(names){
-    const missing=names.filter(n=>!validImg(LOCAL.items?.get(n)?.img)&&!validImg(imageCache[imageKey('item',n)]));
-    const batches=[];for(let i=0;i<missing.length;i+=24)batches.push(missing.slice(i,i+24));
+    const noImage=n=>!validImg(LOCAL.items?.get(n)?.img)&&!validImg(imageCache[imageKey('item',n)])&&!validImg(stashExtraImages.get(n));
+    const missing=names.filter(noImage),batches=[];for(let i=0;i<missing.length;i+=24)batches.push(missing.slice(i,i+24));
+    // Najpierw standardowe nazwy plików TibiaWiki (GIF/PNG).
     for(let i=0;i<batches.length;i+=4){
       await Promise.all(batches.slice(i,i+4).map(async part=>{
         const titles=part.flatMap(n=>['gif','png'].map(ext=>'File:'+n+'.'+ext));
         try{
-          const d=await apiJson(F+'/api.php?action=query&format=json&origin=*&redirects=1&prop=imageinfo&iiprop=url&titles='+encodeURIComponent(titles.join('|')),12000,1);
+          const d=await apiJson(F+'/api.php?action=query&format=json&origin=*&redirects=1&prop=imageinfo&iiprop=url&titles='+encodeURIComponent(titles.join('|')),12000,2);
           const norm=new Map((d?.query?.normalized||[]).map(x=>[x.from,x.to])),red=new Map((d?.query?.redirects||[]).map(x=>[x.from,x.to])),found={};
           for(const pg of Object.values(d?.query?.pages||{}))if(pg.imageinfo?.[0]?.url)found[pg.title]=pg.imageinfo[0].url;
           for(const n of part){let url='';for(const ext of['gif','png']){let t='File:'+n+'.'+ext;t=norm.get(t)||t;t=red.get(t)||t;if(found[t]){url=found[t];break}}if(url)imageCache[imageKey('item',n)]=url}
+        }catch{}
+      }));
+    }
+    // Gdy nazwa pliku grafiki nie odpowiada nazwie itemu, pobierz miniaturę z jego strony.
+    const pageMissing=names.filter(n=>!validImg(LOCAL.items?.get(n)?.img)&&!validImg(imageCache[imageKey('item',n)])&&!validImg(stashExtraImages.get(n))),pageBatches=[];
+    for(let i=0;i<pageMissing.length;i+=24)pageBatches.push(pageMissing.slice(i,i+24));
+    for(let i=0;i<pageBatches.length;i+=3){
+      await Promise.all(pageBatches.slice(i,i+3).map(async part=>{
+        try{
+          const url=F+'/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=96&titles='+encodeURIComponent(part.join('|'));
+          const d=await apiJson(url,12000,2),aliases=new Map(part.map(n=>[n.toLowerCase(),n]));
+          for(const x of [...(d?.query?.normalized||[]),...(d?.query?.redirects||[])]){const original=aliases.get(String(x.from||'').toLowerCase());if(original)aliases.set(String(x.to||'').toLowerCase(),original)}
+          for(const pg of Object.values(d?.query?.pages||{})){
+            const n=aliases.get(String(pg.title||'').toLowerCase())||part.find(x=>x.toLowerCase()===String(pg.title||'').toLowerCase());
+            const img=pg.thumbnail?.source||pg.original?.source;if(n&&img)stashExtraImages.set(n,img);
+          }
         }catch{}
       }));
     }
@@ -626,14 +679,24 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     return STASH.libP=(async()=>{
       await loadLocalItems();
       const activeLoot=state.mobs.flatMap(m=>(state.creatures.get(m.name)?.loot||[]).map(x=>x.item));
-      const names=[...new Set([...activeLoot,...recent(),...LOCAL.items.keys(),...itemCatalog])].filter(n=>!junkItem(n));
+      const cachedNames=Object.keys(imageCache).filter(k=>k.startsWith('item:')).map(k=>k.slice(5));
+      const learnedNames=LEARN.map(x=>x.n).filter(Boolean);
+      const names=[...new Set([...activeLoot,...recent(),...LOCAL.items.keys(),...itemCatalog,...cachedNames,...learnedNames])].filter(n=>!junkItem(n));
       await stashImageFallbacks(names);
-      const list=names.map(n=>[n,{img:LOCAL.items?.get(n)?.img||imageCache[imageKey('item',n)]||''}]).filter(([n,o])=>o.img&&validImg(o.img)),lib=[],cv=document.createElement('canvas');cv.width=cv.height=32;const cx=cv.getContext('2d',{willReadFrequently:true});let k=0,done=0;
-      await Promise.all(Array.from({length:16},async()=>{while(k<list.length){const[n,o]=list[k++];const seen=new Set();let ok=false;
-        const fr=await itemFrames(o.img,cx);if(fr&&fr.length){fr.forEach((d,fi)=>{const e=stashEntry(n,o.img,d,seen,fi);if(e)lib.push(e)});ok=true}
-        if(!ok){try{const im=await loadImg(o.img);if(im.naturalWidth===32&&im.naturalHeight===32){cx.clearRect(0,0,32,32);cx.drawImage(im,0,0);const e=stashEntry(n,o.img,cx.getImageData(0,0,32,32).data,seen,0);if(e)lib.push(e)}}catch{}}
-        if(++done%100===0)document.getElementById('stashMsg').textContent='Ładuję grafiki itemów… '+done+'/'+list.length}}));
-      return lib})()}
+      const urlsFor=n=>[LOCAL.items?.get(n)?.img,imageCache[imageKey('item',n)],stashExtraImages.get(n)].filter((u,i,a)=>validImg(u)&&a.indexOf(u)===i);
+      const list=names.map(n=>[n,urlsFor(n)]).filter(([,urls])=>urls.length),lib=[],cv=document.createElement('canvas');cv.width=cv.height=32;
+      const cx=cv.getContext('2d',{willReadFrequently:true});let k=0,done=0;
+      await Promise.all(Array.from({length:8},async()=>{while(k<list.length){const[n,urls]=list[k++],seen=new Set();
+        for(const url of urls){
+          let added=0,fr=await itemFrames(url,cx);
+          if(fr?.length){fr.forEach((d,fi)=>{const e=stashEntry(n,url,d,seen,fi);if(e){lib.push(e);added++}})}
+          if(!added){try{const im=await loadImg(url);if(im.naturalWidth>0&&im.naturalHeight>0&&Math.abs(im.naturalWidth/im.naturalHeight-1)<=.15){cx.clearRect(0,0,32,32);cx.drawImage(im,0,0,32,32);const e=stashEntry(n,url,cx.getImageData(0,0,32,32).data,seen,0);if(e){lib.push(e);added++}}}catch{}}
+        }
+        if(++done%75===0)document.getElementById('stashMsg').textContent='Ładuję grafiki itemów… '+done+'/'+list.length;
+      }}));
+      return lib;
+    })();
+  }
   function stashGrid(d,W,H){
     const N=W*H,dark=new Uint8Array(N),rh=new Uint16Array(N),rv=new Uint16Array(N);
     for(let i=0,p=0;i<N;i++,p+=4)dark[i]=d[p]<=40&&d[p+1]<=40&&d[p+2]<=40?1:0;
@@ -686,7 +749,8 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     return{n:n1,score:b1,img:i1}}
   async function stashAnalyze(file){
     const msg=document.getElementById('stashMsg');msg.textContent='Wczytuję grafiki itemów…';
-    const lib=await stashLib();if(!lib.length){msg.textContent='Nie udało się wczytać grafik itemów z data/img/item.';return}
+    const lib=await stashLib();if(!lib.length){msg.textContent='Nie udało się wczytać grafik itemów. Sprawdź dostęp do katalogu data/ oraz TibiaWiki.';return}
+    const iconNames=new Set(lib.map(x=>x.n)).size;
     msg.textContent='Analizuję '+(file.name||'screen')+'…';await new Promise(r=>setTimeout(r,30));
     const bmp=await createImageBitmap(file),W=bmp.width,H=bmp.height,cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(bmp,0,0);const d=cx.getImageData(0,0,W,H).data;
     const slots=stashGrid(d,W,H);
@@ -708,7 +772,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       if(good)ok++;else low++;
       STASH.rows.push({id,fp,thumb:tc.toDataURL(),item:good||(mt.n&&mt.score<=55)?mt.n:'',count:num==null?1:num,flags,score:mt.score});
     }
-    msg.textContent=(file.name||'screen')+': wykryto '+slots.length+' slotów, rozpoznano '+ok+(low?', do sprawdzenia '+low+' (wybierz item w tabeli — strona zapamięta tę grafikę)':'')+(skipped?', puste: '+skipped:'')+'.'+(dc.tol>3?' Wykryto szum w obrazie (kolor cyfr '+dc.G+', tolerancja '+dc.tol+') — liczby czytane w trybie tolerancyjnym, sprawdź je.':'');
+    msg.textContent=(file.name||'screen')+': wykryto '+slots.length+' slotów, baza ikon: '+iconNames+' itemów, rozpoznano '+ok+(low?', do sprawdzenia '+low+' (wybierz item w tabeli — strona zapamięta tę grafikę)':'')+(skipped?', puste: '+skipped:'')+'.'+(dc.tol>3?' Wykryto szum w obrazie (kolor cyfr '+dc.G+', tolerancja '+dc.tol+') — liczby czytane w trybie tolerancyjnym, sprawdź je.':'');
     stashDraw();stashCalc()}
   function stashDraw(){
     const el=document.getElementById('stashRows');
