@@ -867,66 +867,58 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   document.addEventListener('keydown',e=>{if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){const pv=document.getElementById('appPrice').style.display==='block';e.preventDefault();(pv?itemSearch:mobSearch).focus()}});
 
   // ---- Stash ze screena: siatka slotów -> sprite'y itemów + odczyt liczb ----
-  const STASH={rows:[],libP:null,wikiCatalogP:null,id:0},LKEY='tibiaLootInfoStashV3';
-  // Użytkownik potwierdził te dwa itemy na dostarczonym screenie. Wzorce są
-  // zasiane, żeby pierwsza poprawka działała od razu, także w świeżej przeglądarce.
+  const STASH={rows:[],libP:null,wikiCatalogP:null,id:0},LKEY='tibiaLootInfoStashV4';
+  // Dwa wzorce startowe pochodzą z oryginalnego screena i zostały potwierdzone
+  // przez użytkownika: Red Crystal Fragment (70) oraz Small Diamond (348).
   const STASH_BOOTSTRAP=[
-    {n:'Small Diamond',fp:'WVtZ/0RERP9FRUb/RERG/0JCRf9ERET/SUhH/2FjYv9DREX/LCst/ygmKv9GRkn/PD1B/zo7O/8wLiz/WFla/0FBQ/8xMDP/eXh8/5iXn/+cnKL/V1ZZ/y0tLP9dXWD/RERH/ywsMf+ysrb/cnF3/09OVv94eHz/R0dI/11dYf9DQ0P/XFph/4B/iP+Fg47/lZOd/3Jyd/9ISEr/XV5i/0VFQ/8mJiX/QUJE/wAAAAAAAAAAAAAAAAAAAAAAAAAATEpK/zM0Mf82OTf/AAAAAAAAAAAAAAAAAAAAAAAAAABkYmL/VldX/2FkY/8AAAAAAAAAAAAAAAAAAAAAAAAAAA=='},
-    {n:'Red Crystal Fragment',fp:'WVlZ/0NCQ/9MRkb/aTxH/0VCQf9ANzn/R0JE/2NgY/9JQ0X/Likr/y8dIP+LLkf/UBgl/20PKP80JCj/XFpc/0VCQ/8sKSn/cSM3/0UHEP9jDiD/SQsX/zUiJv9dW1z/QDo7/zwsMP9tLj3/eiI1/40xRf90FSv/OCIk/19cXv9aKDj/fzhP/0wMG/9DCBP/bSU1/20aLf82KCn/YmFh/0M6PP9GGST/UAwa/wAAAAAAAAAAAAAAAAAAAAAAAAAAS0xK/zAuLf8vJyf/AAAAAAAAAAAAAAAAAAAAAAAAAABgYWD/X1xb/15dW/8AAAAAAAAAAAAAAAAAAAAAAAAAAA=='},
+    {n:'Red Crystal Fragment',data:'mJqai42NiYuLg4WFfoCAf35/gICAgIB+gn9+hH9/jYGDUjpBRjc3g3J2gXp7enx6eH97eX59iI2MgIKCgICAg4OEdXV2cnJye3t8fn1+iYuLfH5+enx8dHZ2b3FxcG9wcXBxcXFvcXFvdHZ0Rzc3/+D77IelbDdCfmdrZV5dZWdlb3JvdHZ0e3t6ZmZldHR1a2trbm5vfn1+cnJygICAdXJ0dG9xa2trZWdnZGZmY2hnZWdlZmZlNzc3////+42u2Fd/44ijZjc9fmlsbGdlamNkZ1hbfF9nYT1ISzc3Szc3WkRMbmJnamRnh4WGemxxdmVramRnYGJiWWJgVmJfWGFdXl5dNTc3lmt1//3/12uLx0xyvlp4Ujc3fHFxTDc8Sjc3ZDc3lTdNuEltslFwmFltWTc/cWRph4WGemxxdmVra2NnYmFiXGFgWWBfW2BdYV1dTjk8mG14bzdC/+P/1FB50Fh8aDdARjc3cEJQp151yVd8+HSfxUFsozdZczdIVTc+b2VphIaGdG9xcGhrbWNnaF5iZlxgZVtfYV1dZVtdSzc5eFJbg0xZfzdB8HaZzFd4bzc7eT9Pq150rEpn8n2gljdEhTdCiUVaTDc8X2FfaWhphIaGcXBxamdpZ2JkZV5hZlxgY1tfYV1dZlpdblFXWTc5eUVQgTdJiDc9536bkUVZcjc9r1dx/936kzdKjzdPhUJXVzc8Xl5dWWhhZGlohYSFcG9wZmhoXmVjWWJgYGlnVl1bTlNQaV1dWzc8XDc3XTc3bTc6fDc/sVhwolVpeDdBjD1UgjdLdTdDf0VVVTc4XElLVVVRUVhUZWdlhoOFcG9wY2hnWGZiU2NfWF9dbGVoTDc3YDc7q2R214ueo2Fxbjc/ajc5h0VVq2Z3dDc7ezc7gjdCbDc5WTc3gFpjTjc5QTc3SDw8aGRkhoOFcW5wY2hnVWhiVWNfZFVbUjc374Om1VN7qDdT5H2anE5gcjdDXDc3Yjc8kFljgTdFqDdM2E127X+ehzdIYzc3f0VVm19wTzc3cGFlhoOFc25wZWdnWGZiW19fTTc42o+p1lR+2EVz/9L3ljdIhDdCeDc/czc9cTc9Xzc3hTdEzVF0+HGZt0loiDdCkz1WhjdNq150dj9OdGFmfXp8gHp9a2lqbnBwZVldSDc3zIig7JGu////izdElTdPhzdCuVFr/HebxEFkjTc/cTc3cTc3//3/fDdEkjxTkDdIrEpnoFhsUDc3cmRnfHx9dnN1eHV3W1haY1ZbRjc3//b/////hj5SfTdCkT5UcDc3mTdO/3+mxzdezE5w6oOefTdHbDc9h0JTiTdJjzc96XqcgUBSTTc3cGdojYyNYV5ga2trWV1cY2hnYV5gRDc5lWl2omR1iEFTdDdAbTdAgEVRgjdD/9Ds3FZ72lV56n6cfTc5hjdHijdC/4Cnz1x/YDc3a1hbcGlpQTc5Szc3UTc5b1lhbWNnY2BiVk9SSDc3XTc8bjc/15mo/+TsaEBFfkhShDdD//j//3+n+IqphjdCeTc64oKcy0xzvU5wVzc3aFpbbmlpTTc43HucwlN5aTc3VTc3Tzc5bFphVVBQQTc3ckNPdDtKYzc/XDc4gklWhzhNkTdE/////+v/dTdHfTpNqVhwt0tsu1t4YzdBZFZXbWhoWzdEv1V5+Xyn/9z955eyo1VwZTc/ZlBWQDc3ZDc3cTc9bDpFaDlCVzc3iDxPu153sVZvZzc3ajc6azc3hTdH4oKecDc4ZT9IfG1ubWhoSjc8gEBWjT1ZdjdK/////4ayz097eDdGgD9RoDdWlzdPcjdFaDlCdDdAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAhHh9XzpHfUpccTxOdzdB//j//3emvll6fzc/5G+Syld6kUJWbTc+eztLgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAhXt/VTpCbURQbTxLcjdEjzdM/9T37oeohDc/jzdH////+Iiqu2B7az5JgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgn1/e2puRTc3dE5ZZzdEbDc/2IihrlVyfTc+gDdDgzdB////6oilVzc6gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAf35/enV1b2VnODc3aEtTdEtXpXKCZTc8cDdCdDdDeTdBlTdR//L/ZDxGgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAfX9/eX57ZmhmXVhYPzc3Tjs/STc3dVFbXTc+dkRRgUZWdDdByYaYZjdCgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAfoKCaXBsZGtnXmNgWl1aWVRUW1JTXVFTYk5TSTc3Wzc/e1BdZzdFgUlagICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgYaFb3RwaXBsYmllYGRhYGJgYWRhY2NhZmFhaVpeZlNYRTc4WTpDk1dpgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAiIqKeHh2c3NybW1saWlnZmhmZ2lnZ2lnaWlnZF9fgHt7YGJgUD9Dnl9zgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA////////////////////////////////////////////////////////////////////////////APD/A8D/DwD/PwD8/wDw/wPA/w8A/z8A/P8AAA==',seed:true},
+    {n:'Small Diamond',data:'kpSRhISEgICAfHp7eHh4eHh4fHp7goCBhISEcnBzfHx+goKEfnx/enh7eHZ6goKEgoKEfnx/fnx/fHp7dnZ2fnx9fnx9fn57fn57hoSCjI6Kfnx9enh5dHR0cnBxcG5vcnJydHR0dnR1cnBzbGptbmxvdnZ4bGpubmxvXl5gamhsbGptcnB0eHh4dnZ2bmxtbmxtbmxrbmxrenh3hIaDdnZ2cnJybmxtbGprampqaGhoZmZmZmRlbGpuZGJlYGBiZmZobnBxaGpscnJ3YGBlWlpeYGBiZGZlamxrZGJhZGJhZGJhZGJfamhkfHx8bmxtaGhoZGRkYmBhYmBhYGBgXFxcWFZZYF5hZGJlXl5gUlJUUFJTOjo9Ojo/Xl5jVFRZVFRZVFRXWFpZYF5fYF5dYF5dYGBbYl5bfoCAbmxvaGhqVlZWZmZmYFxgamZqYGBiVFJVYlxjXFheWlhdZmRqNDQ1////////Pj5DZGZqWlxgWFhaVFRXYF5fZmZmXFhXaGRjZmJifn5/aGZpbGpuYmBhXlxdXlpeZmJmVFJXXlxiYl5hYFxiWFZcPDo/////wsDF////PDxAXFxhYmRoXF5gOjo9NjQ1ZmZmYmBeXlxbYFxcfoCAamhsZmZoaGZpWlpcXFhZXlxfWFZdVFJXXlxfWlZZPDo/NDQ5NDQ3////zs7VODhANDQ3ODg9ODg7////////RkRFXFpYYFxcZmJifH59dHJ1XFpeZGJmYGBiWlZYWlZZZmRuPjxDNDQ0XlxdODY8////////PDpC5ubsNjY8////////REZKtra4////SEhITkpLXFpYZGJhfHx+bmxvYGBiXl5gXFpeWFZXYF5jNDQ7////////Pj47////xMLJ////Qj5JNDQ0////uri/////QD5E////1NLWPjw/YGBgaGZnZGJjfnx/bmxvYGBiXl5gXFpeXl5gNjY6////ysbROjg5////5uTp////1NLeNDQ4NDQ35uTs////0tDXQkBGREJHNDQ2NDQ0TEpLZGJjZGJjgH6BbmxvYGBiXl5gXFpePjw/////9vT/////PDo7//////////z/QD5K////////QD5I7uz15uTsQkBG////////UE5RWlhZVlRVZGRkgH6BbmxvYGBiXFpeXFpgPDpA////////PjxD////Pj5AOjg+NDQ4////zMrT////NjQ9NjQ9NDQ1////0M7T////PDo9NDQ0ZmRlZmRlgH6DbmxycG5zWlpeXFpgUE5UPDpAPDw+////wL7G////QkBI////8O72////0tDaNDQ6OjhC////8vD4////2tjdPDo/////RkRHZmZofnyBcnB1amhuXlxiWlhgXlxkQkBF////8O7v////2tbjQkBF////////8O747uz1QkBKNDQ1////////////9PL3NDQ2////Pjw/aGZpfnx/dHJ1ZGJlZmRnWFZbWFZgQkBH////////+Pb/8Oz8ODY8NDQ1PDpCNDQ+QkBMPjpHvrrHQj5JNDQ4NjQ8NjQ5NDQ0wsDDPjw/aGhqfnx/dHR2YF5hamhsVlRZWlZjOjZBODY3NDQ0NDQ9NDQ/NjQ7////PDhDPDhF////////Qj5L////wLzH////Pj5DQkBGODY6NDQ0aGhqfnx9cnBxZGJjYF5fWlhdPDpG////xsTQ////PjpN////yMTT////Qj5N////1tTg////QD5K4N7q////1tTcQD5E////////REJFbGpufnx9aGhogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgH58aGhogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgH58cG5vgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgH58cnJwgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgH58cnJwgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIB+cnJwgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIB+cnJwgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgHx9fHh6gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAhoKDenZ4gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA/////////////////////////////////////////////////////////////////////////w8AADAAAMAAAAADAAAMAAAwAADAAAAAAwAADAAAAA==',seed:true},
   ];
   let LEARN=[];
-  try{const saved=JSON.parse(localStorage.getItem(LKEY)||'[]');if(Array.isArray(saved))LEARN=saved.filter(x=>x&&x.n&&typeof x.fp==='string')}catch{}
-  for(const seed of STASH_BOOTSTRAP)if(!LEARN.some(x=>x.n===seed.n&&x.fp===seed.fp))LEARN.push({...seed,seed:true});
-  function stashFpEncode(bytes){let raw='';for(let i=0;i<bytes.length;i++)raw+=String.fromCharCode(bytes[i]);return btoa(raw)}
-  function stashFpDecode(value){try{const raw=atob(value),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out.length===256?out:null}catch{return null}}
-  // 8x8 przestrzenny odcisk RGB. Każda komórka ma RGB + bit ważności.
-  // Nie uwzględniamy prawego dolnego pola liczby stosu (licznik 2, 70, 348 itd.).
-  function stashLearningFp(px){
-    const out=new Uint8Array(8*8*4);
-    for(let gy=0;gy<8;gy++)for(let gx=0;gx<8;gx++){
-      let r=0,g=0,b=0,n=0;
-      for(let y=2+gy*4;y<6+gy*4;y++)for(let x=2+gx*4;x<6+gx*4;x++){
-        if(y>=22&&x>=13)continue;
-        const q=(y*36+x)*3;r+=px[q];g+=px[q+1];b+=px[q+2];n++;
-      }
-      const q=(gy*8+gx)*4;
-      if(n>=5){out[q]=Math.round(r/n);out[q+1]=Math.round(g/n);out[q+2]=Math.round(b/n);out[q+3]=255}
-    }
-    return stashFpEncode(out);
+  try{const saved=JSON.parse(localStorage.getItem(LKEY)||'[]');if(Array.isArray(saved))LEARN=saved.filter(x=>x&&x.n&&typeof x.data==='string')}catch{}
+  for(const seed of STASH_BOOTSTRAP)if(!LEARN.some(x=>x.n===seed.n&&x.data===seed.data))LEARN.push(seed);
+  function stashBytesEncode(bytes){let raw='';for(let i=0;i<bytes.length;i++)raw+=String.fromCharCode(bytes[i]);return btoa(raw)}
+  function stashBytesDecode(value){try{const raw=atob(value),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out.length===2113?out:null}catch{return null}}
+  // Wysokorozdzielczy wzorzec 26x26: kolory są normalizowane względem tła
+  // danego slotu, a piksele licznika są wyłączane z maski ważności.
+  function stashFeatureEncode(px,mask){
+    const size=26,origin=3,corners=[];
+    for(const [y0,x0] of [[3,3],[3,28],[28,3],[28,28]])for(let y=y0;y<y0+5;y++)for(let x=x0;x<x0+5;x++)if(!mask[y*36+x]){const q=(y*36+x)*3;corners.push([px[q],px[q+1],px[q+2]])}
+    const med=k=>{const a=corners.map(v=>v[k]).sort((x,y)=>x-y),m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
+    const bg=[med(0),med(1),med(2)],rgb=new Uint8Array(size*size*3),valid=new Uint8Array(Math.ceil(size*size/8));
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){const sx=origin+x,sy=origin+y,i=y*size+x,q=(sy*36+sx)*3,o=i*3;if(mask[sy*36+sx]){rgb[o]=rgb[o+1]=rgb[o+2]=128;continue}valid[i>>3]|=1<<(i&7);for(let c=0;c<3;c++)rgb[o+c]=Math.max(1,Math.min(255,Math.round(px[q+c]-bg[c]+128)))}
+    const bytes=new Uint8Array(rgb.length+valid.length);bytes.set(rgb);bytes.set(valid,rgb.length);return stashBytesEncode(bytes);
   }
-  function stashFpDist(a,b){
-    if(!a||!b||a.length!==256||b.length!==256)return 1e9;
-    let sum=0,cells=0;
-    for(let i=0;i<64;i++){const q=i*4;if(!a[q+3]||!b[q+3])continue;sum+=(Math.abs(a[q]-b[q])+Math.abs(a[q+1]-b[q+1])+Math.abs(a[q+2]-b[q+2]))/3;cells++}
-    return cells>=20?sum/cells+Math.max(0,40-cells)*0.12:1e9;
+  function stashFeatureDecode(data){const b=stashBytesDecode(data);if(!b)return null;return{rgb:b.subarray(0,2028),valid:b.subarray(2028)}}
+  function stashFeatureValid(f,i){return !!(f.valid[i>>3]&(1<<(i&7)))}
+  function stashFeatureDistance(a,b){
+    if(!a||!b)return 1e9;let sum=0,count=0;
+    for(let i=0;i<676;i++){if(!stashFeatureValid(a,i)||!stashFeatureValid(b,i))continue;const q=i*3,ar=a.rgb[q]-128,ag=a.rgb[q+1]-128,ab=a.rgb[q+2]-128,br=b.rgb[q]-128,bg=b.rgb[q+1]-128,bb=b.rgb[q+2]-128;
+      const fa=Math.abs(ar)+Math.abs(ag)+Math.abs(ab)>30,fb=Math.abs(br)+Math.abs(bg)+Math.abs(bb)>30;if(!fa&&!fb)continue;
+      sum+=Math.abs(a.rgb[q]-b.rgb[q])+Math.abs(a.rgb[q+1]-b.rgb[q+1])+Math.abs(a.rgb[q+2]-b.rgb[q+2]);count++}
+    return count>=60?sum/count:1e9;
   }
   let LEARN_CACHE=[];
-  function refreshLearnCache(){LEARN_CACHE=LEARN.map(e=>({n:e.n,fp:stashFpDecode(e.fp),at:e.at||0})).filter(e=>e.fp)}
+  function refreshLearnCache(){LEARN_CACHE=LEARN.map(e=>({n:e.n,feature:stashFeatureDecode(e.data),at:e.at||0})).filter(e=>e.feature)}
   refreshLearnCache();
-  function stashFind(fpText){
-    const fp=stashFpDecode(fpText);if(!fp)return[];
-    const bestByName=new Map();
-    for(const e of LEARN_CACHE){const score=stashFpDist(fp,e.fp);if(!Number.isFinite(score)||score>=1e8)continue;const cur=bestByName.get(e.n);if(!cur||score<cur.score)bestByName.set(e.n,{n:e.n,score:score*2.2,learned:true})}
+  function stashFind(featureText){
+    const feature=stashFeatureDecode(featureText);if(!feature)return[];const bestByName=new Map();
+    for(const e of LEARN_CACHE){const score=stashFeatureDistance(feature,e.feature);if(!Number.isFinite(score)||score>=1e8)continue;const old=bestByName.get(e.n);if(!old||score<old.score)bestByName.set(e.n,{n:e.n,score,learned:true})}
     return [...bestByName.values()].sort((a,b)=>a.score-b.score).slice(0,6);
   }
   function stashLearn(r){
-    if(!r?.learnFp||!r.item)return false;
-    const fp=stashFpDecode(r.learnFp);if(!fp)return false;
-    const same=LEARN.map((e,i)=>({e,i,fp:stashFpDecode(e.fp)})).filter(x=>x.e.n===r.item&&x.fp);
-    let match=null,bd=1e9;for(const x of same){const d=stashFpDist(fp,x.fp);if(d<bd){bd=d;match=x}}
-    const sample={n:r.item,fp:r.learnFp,at:Date.now()};
-    if(match&&bd<=1.5)LEARN[match.i]=sample;else LEARN.push(sample);
-    // Zachowaj maksymalnie 8 różnych przykładów danego itemu i 2 500 łącznie.
+    if(!r?.learnTemplate||!r.item)return false;const feature=stashFeatureDecode(r.learnTemplate);if(!feature)return false;
+    let match=null,bd=1e9;for(let i=0;i<LEARN.length;i++){if(LEARN[i].n!==r.item)continue;const f=stashFeatureDecode(LEARN[i].data);const d=stashFeatureDistance(feature,f);if(d<bd){bd=d;match=i}}
+    const sample={n:r.item,data:r.learnTemplate,at:Date.now()};
+    if(match!==null&&bd<=5)LEARN[match]=sample;else LEARN.push(sample);
+    // Max. 8 przykładów na nazwę, 700 łącznie (bez przechowywania całych obrazów).
     const grouped=new Map();for(const e of LEARN){const a=grouped.get(e.n)||[];a.push(e);grouped.set(e.n,a)}
-    LEARN=[...grouped.values()].flatMap(a=>a.sort((x,y)=>(y.at||0)-(x.at||0)).slice(0,8)).slice(-2500);
-    refreshLearnCache();
-    try{localStorage.setItem(LKEY,JSON.stringify(LEARN));return true}catch{return false}
+    LEARN=[...grouped.values()].flatMap(a=>a.sort((x,y)=>(y.at||0)-(x.at||0)).slice(0,8)).slice(-700);
+    refreshLearnCache();try{localStorage.setItem(LKEY,JSON.stringify(LEARN));return true}catch{return false}
   }
   function stashMergeCandidates(visual,learned){
-    const by=new Map();
-    for(const c of [...(visual?.candidates||[]),...(learned||[])]){if(!c?.n)continue;const old=by.get(c.n);if(!old||c.score<old.score)by.set(c.n,{...c})}
-    const candidates=[...by.values()].sort((a,b)=>a.score-b.score).slice(0,6);
-    return{...visual,n:candidates[0]?.n||visual?.n||null,score:candidates[0]?.score??visual?.score??1e9,candidates};
+    const by=new Map();for(const c of [...(visual?.candidates||[]),...(learned||[])]){if(!c?.n)continue;const old=by.get(c.n);if(!old||c.score<old.score)by.set(c.n,{...c})}
+    const candidates=[...by.values()].sort((a,b)=>a.score-b.score).slice(0,6);return{...visual,n:candidates[0]?.n||visual?.n||null,score:candidates[0]?.score??visual?.score??1e9,candidates};
   }
   const GLK=Object.entries({'0':'.####.|##..##|##..##|##..##|##..##|##..##|##..##|.####.','1':'.##.|###.|.##.|.##.|.##.|.##.|.##.|####','2':'.####.|##..##|....##|...##.|..##..|.##...|##....|######','3':'.####.|##..##|....##|..###.|....##|....##|##..##|.####.','4':'....#.|...##.|..###.|.#.##.|#..##.|######|...##.|...##.','5':'.#####|.##...|.##...|.####.|....##|....##|##..##|.####.','6':'..###.|.##...|##....|#####.|##..##|##..##|##..##|.####.','7':'######|....##|...##.|...##.|..##..|..##..|.##...|.##...','8':'.####.|##..##|##..##|.####.|##..##|##..##|##..##|.####.','9':'.####.|##..##|##..##|##..##|.#####|....##|...##.|.###..',',':'##|##|##|#.'}).map(([c,t])=>({c,rows:t.split('|')}));
   const loadImg=src=>new Promise((res,rej)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>res(im);im.onerror=rej;im.src=src});
@@ -1158,16 +1150,17 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       for(let y=0;y<36;y++)for(let x=0;x<36;x++){const p=((y0+y)*W+x0+x)*4,q=(y*36+x)*3;px[q]=d[p];px[q+1]=d[p+1];px[q+2]=d[p+2]}
       for(let y=0;y<32;y++)for(let x=0;x<32;x++){const p=((sy+y)*W+sx+x)*4,o=(y*32+x)*4;im.data[o]=d[p];im.data[o+1]=d[p+1];im.data[o+2]=d[p+2];im.data[o+3]=255}
       stashApplyDigitMask(rd,mask);
-      const learnFp=stashLearningFp(px),learned=stashFind(learnFp),visual=stashMatch(px,mask,lib),mt=stashMergeCandidates(visual,learned),hasNum=rd.s.length>0;
-      const best=mt.candidates?.[0]||null,second=mt.candidates?.find(x=>x.n!==best?.n),gap=second?second.score-best.score:999;
-      const learnedStrong=!!(best?.learned&&best.score<=18&&gap>=3.5);
-      const good=learnedStrong||!!(best&&best.score<=48&&(best.score<=33||gap>=5)),plausible=!!(best&&best.score<=110);
-      if(!hasNum&&!(mt.n&&mt.score<=55)){skipped++;continue}
+      const learnTemplate=stashFeatureEncode(px,mask),learned=stashFind(learnTemplate),visual=stashMatch(px,mask,lib),mt=stashMergeCandidates(visual,learned),hasNum=rd.s.length>0;
+      const learnBest=learned[0]||null,learnSecond=learned[1]||null,visualBest=visual.candidates?.[0]||null,visualSecond=visual.candidates?.find(x=>x.n!==visualBest?.n);
+      const learnedStrong=!!(learnBest&&learnBest.score<=18&&(!learnSecond||learnSecond.score-learnBest.score>=14));
+      const visualStrong=!!(visualBest&&visualBest.score<=24&&(!visualSecond||visualSecond.score-visualBest.score>=12));
+      const chosen=learnedStrong?learnBest:(visualStrong?visualBest:null),good=!!chosen,best=chosen||mt.candidates?.[0]||null;
+      if(!hasNum&&!(best&&best.score<=55)){skipped++;continue}
       tx.putImageData(im,0,0);
       const digits=rd.s.replace(/,/g,''),num=/^\d+$/.test(digits)?parseInt(digits,10):null;
-      const flags=[];if(!good)flags.push(plausible?'potwierdź item':'nierozpoznany item');if(num==null)flags.push(hasNum?'nieczytelna liczba (odczyt: '+rd.s+')':'brak liczby');
+      const flags=[];if(!good)flags.push((mt.candidates||[]).some(x=>x.score<=85)?'potwierdź item':'nierozpoznany item');if(num==null)flags.push(hasNum?'nieczytelna liczba (odczyt: '+rd.s+')':'brak liczby');
       if(good)ok++;else low++;
-      STASH.rows.push({id,learnFp,thumb:tc.toDataURL(),item:good||plausible?best.n:'',count:num==null?1:num,flags,score:best?.score??mt.score,candidates:(mt.candidates||[]).filter(x=>x.score<=120).slice(0,6)});
+      STASH.rows.push({id,learnTemplate,thumb:tc.toDataURL(),item:good?chosen.n:'',count:num==null?1:num,flags,score:chosen?.score??best?.score??mt.score,candidates:(mt.candidates||[]).filter(x=>x.score<=85).slice(0,6)});
     }
     msg.textContent=(file.name||'screen')+': wykryto '+slots.length+' slotów, baza ikon: '+iconNames+' itemów, pewnie rozpoznano '+ok+(low?', '+low+' itemów do potwierdzenia':'')+(skipped?', puste: '+skipped:'')+'. Liczby bez ostrzeżeń, jeśli odczytano pełną wartość.';
     stashDraw();stashCalc()}
@@ -1175,7 +1168,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     const el=document.getElementById('stashRows');
     if(!STASH.rows.length){el.innerHTML='';return}
     const ord=STASH.rows.map((r,i)=>i).sort((a,b)=>(STASH.rows[b].flags.length>0)-(STASH.rows[a].flags.length>0)||a-b);
-    el.innerHTML='<div class="stashLearningNote">Poprawki są zapamiętywane w tej przeglądarce i pomagają rozpoznawać te same ikonki przy kolejnych skanach. <b>'+LEARN.length+'</b> wzorców zapisanych w pamięci lokalnej.</div><div class="stashWrapT"><table class="stashTbl"><thead><tr><th></th><th>Item</th><th>Ilość</th><th></th><th></th></tr></thead><tbody>'+ord.map(i=>{const r=STASH.rows[i],alts=(r.candidates||[]).filter(c=>c.n&&c.n!==r.item).slice(0,5);return'<tr'+(r.flags.length?' class="warn"':'')+'><td><img src="'+r.thumb+'" alt=""></td><td><input class="nm" list="stashItems" data-i="'+i+'" value="'+esc(r.item)+'" placeholder="wybierz item…">'+(alts.length?'<div class="mini stashAltLabel">Możliwe alternatywy:</div><div class="stashAlternatives">'+alts.map(c=>'<button type="button" class="stashAlternative" data-alt-row="'+i+'" data-alt-name="'+esc(c.n)+'" title="Dopasowanie: '+Number(c.score||0).toFixed(1)+'">'+esc(c.n)+'</button>').join('')+'</div>':'')+'</td><td><input class="ct" type="number" min="0" data-c="'+i+'" value="'+r.count+'"></td><td class="mini">'+esc(r.flags.join(', '))+'</td><td><button class="ghost x" data-x="'+i+'" title="Usuń">✕</button></td></tr>'}).join('')+'</tbody></table></div>';
+    el.innerHTML='<div class="stashLearningNote">Poprawki są zapamiętywane jako wzorce pikselowe w tej przeglądarce; stary, zawodny model kolorów został wyłączony. <b>'+LEARN.length+'</b> wzorców zapisanych w pamięci lokalnej.</div><div class="stashWrapT"><table class="stashTbl"><thead><tr><th></th><th>Item</th><th>Ilość</th><th></th><th></th></tr></thead><tbody>'+ord.map(i=>{const r=STASH.rows[i],alts=(r.candidates||[]).filter(c=>c.n&&c.n!==r.item).slice(0,5);return'<tr'+(r.flags.length?' class="warn"':'')+'><td><img src="'+r.thumb+'" alt=""></td><td><input class="nm" list="stashItems" data-i="'+i+'" value="'+esc(r.item)+'" placeholder="wybierz item…">'+(alts.length?'<div class="mini stashAltLabel">Możliwe alternatywy:</div><div class="stashAlternatives">'+alts.map(c=>'<button type="button" class="stashAlternative" data-alt-row="'+i+'" data-alt-name="'+esc(c.n)+'" title="Dopasowanie: '+Number(c.score||0).toFixed(1)+'">'+esc(c.n)+'</button>').join('')+'</div>':'')+'</td><td><input class="ct" type="number" min="0" data-c="'+i+'" value="'+r.count+'"></td><td class="mini">'+esc(r.flags.join(', '))+'</td><td><button class="ghost x" data-x="'+i+'" title="Usuń">✕</button></td></tr>'}).join('')+'</tbody></table></div>';
     el.querySelectorAll('[data-i]').forEach(i=>{
       i.addEventListener('input',()=>{const v=i.value.trim();if(v.length<2)return;clearTimeout(stashSearchT);stashSearchT=setTimeout(()=>searchRemoteItems(v),300)});
       i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.i],v=i.value.trim(),all=[...LOCAL.items.keys(),...itemCatalog,...remoteItems],hit=all.find(n=>n.toLowerCase()===v.toLowerCase());r.item=hit||v;r.flags=r.flags.filter(f=>!/item/.test(f));if(hit||!v){stashLearn(r);setTimeout(()=>{stashDraw();stashCalc()},0)}else canonItem(v).then(c=>{r.item=c;stashLearn(r);stashDraw();stashCalc()})});
