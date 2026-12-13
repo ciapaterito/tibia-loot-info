@@ -1225,7 +1225,16 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   function stashLib(){
     if(STASH.libP)return STASH.libP;
     return STASH.libP=(async()=>{
-      await loadLocalItems();const wikiCount=await loadStashWikiCatalog();
+      await loadLocalItems();
+      try {
+        const packed=await localJson('stash-index.json');
+        if(packed.version!=='stash-index-1'||!Array.isArray(packed.entries)||!packed.entries.length)throw Error('invalid index');
+        const lib=packed.entries.map(e=>({...e,idx:Uint16Array.from(e.idx),rgb:Uint8Array.from(e.rgb),quick:Uint8Array.from(e.quick)}));
+        if(lib.some(e=>!e.n||!e.idx.length||e.rgb.length!==e.idx.length*3||e.quick.length!==24))throw Error('invalid sprite');
+        const el=document.getElementById('stashMsg');if(el)el.textContent='Gotowy indeks GitHub: '+lib.length+' wariantów • brakujące pozycje: '+(packed.missing?.length||0);
+        return lib;
+      } catch(e) { console.warn('Stash index fallback',e); }
+      const wikiCount=await loadStashWikiCatalog();
       if(wikiCount){const el=document.getElementById('stashMsg');if(el)el.textContent='Katalog itemów gotowy ('+wikiCount+' pozycji z TibiaWiki). Sprawdzam zapisany indeks grafik…'}
       const names=stashCatalogNames();let cache=null;try{cache=await stashReadLibCache()}catch{}
       let lib=cache?.entries||[],known=new Set(cache?.catalogNames||[]);
