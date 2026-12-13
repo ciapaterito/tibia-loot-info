@@ -400,14 +400,11 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     }catch{return null}
   }
   function renderCreatureResistances(rows){
-    const order=CREATURE_ELEMENTS;
-    const sorted=order.map(element=>(rows||[]).find(r=>r.element===element)||{element,damageTaken:null});
-    return '<div class="creatureCombatWrap"><table class="creatureCombatTable"><thead><tr><th>Żywioł</th><th>Przyjmowane obrażenia</th><th>Interpretacja</th></tr></thead><tbody>'+sorted.map(r=>{
-      if(r.damageTaken==null)return '<tr><td>'+esc(CREATURE_ELEMENT_LABELS[r.element]||r.element)+'</td><td>—</td><td>Brak danych</td></tr>';
-      const v=Number(r.damageTaken),delta=v-100,cls=delta<0?'good':delta>0?'bad':'neutral';
-      const meaning=r.element==='healing'?'mnożnik leczenia':v<0?'leczenie':delta<0?'odporność '+Number(Math.abs(delta).toFixed(2))+'%':delta>0?'podatność +'+Number(delta.toFixed(2))+'%':'neutralnie';
-      return '<tr><td>'+esc(CREATURE_ELEMENT_LABELS[r.element]||r.element)+'</td><td>'+esc(String(v).replace('.',','))+'%</td><td class="'+cls+'">'+meaning+'</td></tr>';
-    }).join('')+'</tbody></table></div>';
+    return '<div class="elementGrid">'+CREATURE_ELEMENTS.map(element=>{
+      const row=(rows||[]).find(r=>r.element===element),v=row?.damageTaken==null?null:Number(row.damageTaken);
+      const cls=v==null||!Number.isFinite(v)?'unknown':element==='healing'?'neutral':v<100?'resistant':v>100?'weak':'neutral';
+      return '<div class="elementTile '+cls+'"><span>'+esc(CREATURE_ELEMENT_LABELS[element]||element)+'</span><strong>'+(v==null||!Number.isFinite(v)?'—':esc(String(v))+'%')+'</strong></div>';
+    }).join('')+'</div><div class="mini">Przyjmowane obrażenia: 100% = neutralnie, poniżej 100% = odporność, powyżej 100% = podatność.</div>';
   }
   function renderCreatureAttacks(rows){
     if(!Array.isArray(rows)||!rows.length)return '<div class="mini">TibiaWiki nie udostępniła tabeli ataków dla tego stworzenia.</div>';
@@ -1260,11 +1257,14 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       r.candidates=(r.candidates||[]).map((c,j)=>({c,j})).sort((a,b)=>Number(fits(b.c))-Number(fits(a.c))||a.j-b.j).map(x=>x.c);
     }
   }
+  let stashOnlyPending=false;
   function stashDraw(){
     const el=document.getElementById('stashRows');
     if(!STASH.rows.length){el.innerHTML='';return}
-    const ord=STASH.rows.map((r,i)=>i).sort((a,b)=>(STASH.rows[b].flags.length>0)-(STASH.rows[a].flags.length>0)||a-b);
-    el.innerHTML='<div class="stashLearningNote">Wzorce lokalne: <b>'+LEARN.length+'</b>. Zatwierdzone wzorce wspólne: <b>'+STASH_CLOUD.templates.length+'</b>. Indeks grafik jest zapisywany w pamięci przeglądarki, a rozpoznawanie używa szybkiego filtra przed dokładnym porównaniem pikseli.</div><div class="stashWrapT"><table class="stashTbl"><thead><tr><th></th><th>Item</th><th>Ilość</th><th></th><th></th></tr></thead><tbody>'+ord.map(i=>{const r=STASH.rows[i],alts=(r.candidates||[]).filter(c=>c.n&&c.n!==r.item).slice(0,5);return'<tr'+(r.flags.length?' class="warn"':'')+'><td><img src="'+r.thumb+'" alt=""></td><td><input class="nm" list="stashItems" data-i="'+i+'" value="'+esc(r.item)+'" placeholder="wybierz item…">'+(alts.length?'<div class="mini stashAltLabel">Możliwe alternatywy:</div><div class="stashAlternatives">'+alts.map(c=>'<button type="button" class="stashAlternative" data-alt-row="'+i+'" data-alt-name="'+esc(c.n)+'" title="Dopasowanie: '+Number(c.score||0).toFixed(1)+'">'+esc(c.n)+'</button>').join('')+'</div>':'')+'</td><td><input class="ct" type="number" min="0" data-c="'+i+'" value="'+r.count+'"></td><td class="mini">'+esc(r.flags.join(', '))+'</td><td><button class="ghost x" data-x="'+i+'" title="Usuń">✕</button></td></tr>'}).join('')+'</tbody></table></div>';
+    const pending=STASH.rows.filter(r=>r.flags.length||!r.item).length;
+    const ord=STASH.rows.map((r,i)=>i).filter(i=>!stashOnlyPending||STASH.rows[i].flags.length||!STASH.rows[i].item).sort((a,b)=>(STASH.rows[b].flags.length>0)-(STASH.rows[a].flags.length>0)||a-b);
+    el.innerHTML='<div class="stashSummary"><span>Sloty <b>'+STASH.rows.length+'</b></span><span>Gotowe <b>'+(STASH.rows.length-pending)+'</b></span><span>Do sprawdzenia <b>'+pending+'</b></span><label><input type="checkbox" id="stashPending" '+(stashOnlyPending?'checked':'')+'> Tylko do sprawdzenia</label></div><div class="stashLearningNote">Wzorce lokalne: <b>'+LEARN.length+'</b>. Zatwierdzone wzorce wspólne: <b>'+STASH_CLOUD.templates.length+'</b>. Indeks grafik jest zapisywany w pamięci przeglądarki, a rozpoznawanie używa szybkiego filtra przed dokładnym porównaniem pikseli.</div><div class="stashWrapT"><table class="stashTbl"><thead><tr><th></th><th>Item</th><th>Ilość</th><th></th><th></th></tr></thead><tbody>'+ord.map(i=>{const r=STASH.rows[i],alts=(r.candidates||[]).filter(c=>c.n&&c.n!==r.item).slice(0,5);return'<tr'+(r.flags.length?' class="warn"':'')+'><td><img src="'+r.thumb+'" alt=""></td><td><input class="nm" list="stashItems" data-i="'+i+'" value="'+esc(r.item)+'" placeholder="wybierz item…">'+(alts.length?'<div class="stashAlternatives">'+alts.map(c=>'<button type="button" class="stashAlternative" data-alt-row="'+i+'" data-alt-name="'+esc(c.n)+'" title="Dopasowanie: '+Number(c.score||0).toFixed(1)+'">'+esc(c.n)+'</button>').join('')+'</div>':'')+'</td><td><input class="ct" type="number" min="0" data-c="'+i+'" value="'+r.count+'"></td><td class="mini">'+esc(r.flags.join(', '))+'</td><td><button class="ghost x" data-x="'+i+'" title="Usuń">✕</button></td></tr>'}).join('')+'</tbody></table></div>';
+    el.querySelector('#stashPending').addEventListener('change',e=>{stashOnlyPending=e.target.checked;stashDraw()});
     el.querySelectorAll('[data-i]').forEach(i=>{
       i.addEventListener('input',()=>{const v=i.value.trim();if(v.length<2)return;clearTimeout(stashSearchT);stashSearchT=setTimeout(()=>searchRemoteItems(v),300)});
       i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.i],v=i.value.trim(),all=[...LOCAL.items.keys(),...itemCatalog,...remoteItems],hit=all.find(n=>n.toLowerCase()===v.toLowerCase());r.item=hit||v;r.flags=r.flags.filter(f=>!/item/.test(f));if(hit||!v){stashLearn(r);setTimeout(()=>{stashDraw();stashCalc()},0)}else canonItem(v).then(c=>{r.item=c;stashLearn(r);stashDraw();stashCalc()})});
