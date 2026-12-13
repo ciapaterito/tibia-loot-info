@@ -114,7 +114,7 @@
   function stashPixelMatchConfident(match){
     const best=match?.candidates?.[0];if(!best)return false;
     const second=match.candidates.find(x=>stashNameKey(x.n)!==stashNameKey(best.n)),gap=second?second.score-best.score:999;
-    return (best.score<=24&&gap>=12)||(best.score<=10&&gap>=6)||(best.score<=18&&gap>=9);
+    return (best.score<=27&&gap>=10)||(best.score<=12&&gap>=5)||(best.score<=20&&gap>=8);
   }
   function stashMatch(s,mask,lib){
     const ranked=stashRank(s,mask,lib),foreground=stashForeground(s,mask),cache=new Map();
