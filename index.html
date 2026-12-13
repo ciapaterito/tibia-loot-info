@@ -625,7 +625,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const response=await fetch(url,{mode:'cors',credentials:'omit',cache:'force-cache'});if(!response.ok)return null;
       const type=(response.headers.get('content-type')||'').split(';')[0].trim()||imageMime(url);
       dec=new ImageDecoder({data:await response.arrayBuffer(),type});await dec.tracks.ready;
-      const track=dec.tracks.selectedTrack,n=Math.min(track?.frameCount||0,24),out=[];
+      const track=dec.tracks.selectedTrack,n=Math.min(track?.frameCount||0,128),out=[];
       for(let i=0;i<n;i++){
         const{image}=await dec.decode({frameIndex:i});
         if(!image.displayWidth||!image.displayHeight||Math.abs(image.displayWidth/image.displayHeight-1)>.15){image.close();continue}
@@ -643,31 +643,37 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   const stashExtraImages=new Map();
   async function stashImageFallbacks(names){
     const noImage=n=>!validImg(LOCAL.items?.get(n)?.img)&&!validImg(imageCache[imageKey('item',n)])&&!validImg(stashExtraImages.get(n));
-    const missing=names.filter(noImage),batches=[];for(let i=0;i<missing.length;i+=24)batches.push(missing.slice(i,i+24));
-    // Najpierw standardowe nazwy plików TibiaWiki (GIF/PNG).
-    for(let i=0;i<batches.length;i+=4){
-      await Promise.all(batches.slice(i,i+4).map(async part=>{
-        const titles=part.flatMap(n=>['gif','png'].map(ext=>'File:'+n+'.'+ext));
+    const missing=names.filter(noImage),batches=[];
+    for(let i=0;i<missing.length;i+=16)batches.push(missing.slice(i,i+16));
+    // Szukaj wyłącznie właściwych plików sprite'ów, a nie ogólnych miniaturek strony przedmiotu.
+    for(let i=0;i<batches.length;i+=3){
+      await Promise.all(batches.slice(i,i+3).map(async part=>{
+        const titles=part.flatMap(n=>['gif','png','webp'].map(ext=>'File:'+n+'.'+ext));
         try{
           const d=await apiJson(F+'/api.php?action=query&format=json&origin=*&redirects=1&prop=imageinfo&iiprop=url&titles='+encodeURIComponent(titles.join('|')),12000,2);
           const norm=new Map((d?.query?.normalized||[]).map(x=>[x.from,x.to])),red=new Map((d?.query?.redirects||[]).map(x=>[x.from,x.to])),found={};
-          for(const pg of Object.values(d?.query?.pages||{}))if(pg.imageinfo?.[0]?.url)found[pg.title]=pg.imageinfo[0].url;
-          for(const n of part){let url='';for(const ext of['gif','png']){let t='File:'+n+'.'+ext;t=norm.get(t)||t;t=red.get(t)||t;if(found[t]){url=found[t];break}}if(url)imageCache[imageKey('item',n)]=url}
+          for(const pg of Object.values(d?.query?.pages||[]))if(pg.imageinfo?.[0]?.url)found[pg.title]=pg.imageinfo[0].url;
+          for(const n of part){
+            let url='';
+            for(const ext of['gif','png','webp']){let t='File:'+n+'.'+ext;t=norm.get(t)||t;t=red.get(t)||t;if(found[t]){url=found[t];break}}
+            if(url)imageCache[imageKey('item',n)]=url;
+          }
         }catch{}
       }));
     }
-    // Gdy nazwa pliku grafiki nie odpowiada nazwie itemu, pobierz miniaturę z jego strony.
+    // Niektóre strony przedmiotów mają inną nazwę pliku niż nazwa przedmiotu.
+    // Wtedy pobierz oryginalny obrazek strony; unikamy miniatur, które rozmywają piksele.
     const pageMissing=names.filter(n=>!validImg(LOCAL.items?.get(n)?.img)&&!validImg(imageCache[imageKey('item',n)])&&!validImg(stashExtraImages.get(n))),pageBatches=[];
-    for(let i=0;i<pageMissing.length;i+=24)pageBatches.push(pageMissing.slice(i,i+24));
+    for(let i=0;i<pageMissing.length;i+=20)pageBatches.push(pageMissing.slice(i,i+20));
     for(let i=0;i<pageBatches.length;i+=3){
       await Promise.all(pageBatches.slice(i,i+3).map(async part=>{
         try{
-          const url=F+'/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=96&titles='+encodeURIComponent(part.join('|'));
+          const url=F+'/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=original&titles='+encodeURIComponent(part.join('|'));
           const d=await apiJson(url,12000,2),aliases=new Map(part.map(n=>[n.toLowerCase(),n]));
           for(const x of [...(d?.query?.normalized||[]),...(d?.query?.redirects||[])]){const original=aliases.get(String(x.from||'').toLowerCase());if(original)aliases.set(String(x.to||'').toLowerCase(),original)}
           for(const pg of Object.values(d?.query?.pages||{})){
             const n=aliases.get(String(pg.title||'').toLowerCase())||part.find(x=>x.toLowerCase()===String(pg.title||'').toLowerCase());
-            const img=pg.thumbnail?.source||pg.original?.source;if(n&&img)stashExtraImages.set(n,img);
+            const img=pg.original?.source;if(n&&img)stashExtraImages.set(n,img);
           }
         }catch{}
       }));
@@ -684,16 +690,22 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const names=[...new Set([...activeLoot,...recent(),...LOCAL.items.keys(),...itemCatalog,...cachedNames,...learnedNames])].filter(n=>!junkItem(n));
       await stashImageFallbacks(names);
       const urlsFor=n=>[LOCAL.items?.get(n)?.img,imageCache[imageKey('item',n)],stashExtraImages.get(n)].filter((u,i,a)=>validImg(u)&&a.indexOf(u)===i);
-      const list=names.map(n=>[n,urlsFor(n)]).filter(([,urls])=>urls.length),lib=[],cv=document.createElement('canvas');cv.width=cv.height=32;
-      const cx=cv.getContext('2d',{willReadFrequently:true});let k=0,done=0;
-      await Promise.all(Array.from({length:8},async()=>{while(k<list.length){const[n,urls]=list[k++],seen=new Set();
-        for(const url of urls){
-          let added=0,fr=await itemFrames(url,cx);
-          if(fr?.length){fr.forEach((d,fi)=>{const e=stashEntry(n,url,d,seen,fi);if(e){lib.push(e);added++}})}
-          if(!added){try{const im=await loadImg(url);if(im.naturalWidth>0&&im.naturalHeight>0&&Math.abs(im.naturalWidth/im.naturalHeight-1)<=.15){cx.clearRect(0,0,32,32);cx.drawImage(im,0,0,32,32);const e=stashEntry(n,url,cx.getImageData(0,0,32,32).data,seen,0);if(e){lib.push(e);added++}}}catch{}}
+      const list=names.map(n=>[n,urlsFor(n)]).filter(([,urls])=>urls.length),lib=[];let k=0,done=0;
+      await Promise.all(Array.from({length:6},async()=>{
+        // Każdy worker ma własny canvas: ImageDecoder i loadImg nie mogą nadpisywać
+        // sobie nawzajem klatek podczas równoległego budowania biblioteki.
+        const cv=document.createElement('canvas');cv.width=cv.height=32;
+        const cx=cv.getContext('2d',{willReadFrequently:true});
+        while(k<list.length){
+          const[n,urls]=list[k++],seen=new Set();
+          for(const url of urls){
+            let added=0,fr=await itemFrames(url,cx);
+            if(fr?.length){fr.forEach((d,fi)=>{const e=stashEntry(n,url,d,seen,fi);if(e){lib.push(e);added++}})}
+            if(!added){try{const im=await loadImg(url);if(im.naturalWidth>0&&im.naturalHeight>0&&Math.abs(im.naturalWidth/im.naturalHeight-1)<=.15){cx.clearRect(0,0,32,32);cx.drawImage(im,0,0,32,32);const e=stashEntry(n,url,cx.getImageData(0,0,32,32).data,seen,0);if(e){lib.push(e);added++}}}catch{}}
+          }
+          if(++done%75===0)document.getElementById('stashMsg').textContent='Ładuję grafiki itemów… '+done+'/'+list.length;
         }
-        if(++done%75===0)document.getElementById('stashMsg').textContent='Ładuję grafiki itemów… '+done+'/'+list.length;
-      }}));
+      }));
       return lib;
     })();
   }
@@ -747,6 +759,20 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
         if(sum>lim||cnt<30)continue;const mean=sum/cnt;if(mean<eb)eb=mean}
       if(eb<b1){b1=eb;n1=e.n;i1=e.img}}
     return{n:n1,score:b1,img:i1}}
+  function stashMaskStackDigits(px,mask){
+    // Liczba stosu jest rysowana na dole po prawej. Nie opieraj maski wyłącznie
+    // na OCR: przy 3 cyfrach lub antyaliasingu OCR potrafi pominąć część znaków.
+    const hit=[];
+    for(let y=19;y<36;y++)for(let x=14;x<36;x++){
+      const q=(y*36+x)*3,r=px[q],g=px[q+1],b=px[q+2];
+      const hi=Math.max(r,g,b),lo=Math.min(r,g,b),gray=(r+g+b)/3;
+      if(gray>=118&&hi-lo<=68)hit.push([x,y]);
+    }
+    // Dylatacja o 1 px usuwa także jasną obwódkę cyfr, ale tylko w polu licznika.
+    for(const[x,y]of hit)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const xx=x+dx,yy=y+dy;if(xx>=14&&xx<36&&yy>=19&&yy<36)mask[yy*36+xx]=1;
+    }
+  }
   async function stashAnalyze(file){
     const msg=document.getElementById('stashMsg');msg.textContent='Wczytuję grafiki itemów…';
     const lib=await stashLib();if(!lib.length){msg.textContent='Nie udało się wczytać grafik itemów. Sprawdź dostęp do katalogu data/ oraz TibiaWiki.';return}
@@ -764,6 +790,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const px=new Uint8Array(36*36*3),im=tx.createImageData(32,32);
       for(let y=0;y<36;y++)for(let x=0;x<36;x++){const p=((y0+y)*W+x0+x)*4,q=(y*36+x)*3;px[q]=d[p];px[q+1]=d[p+1];px[q+2]=d[p+2]}
       for(let y=0;y<32;y++)for(let x=0;x<32;x++){const p=((sy+y)*W+sx+x)*4,o=(y*32+x)*4;im.data[o]=d[p];im.data[o+1]=d[p+1];im.data[o+2]=d[p+2];im.data[o+3]=255}
+      stashMaskStackDigits(px,mask);
       const fp=stashFp(px),lr=stashFind(fp),mt=lr?{n:lr,score:0}:stashMatch(px,mask,lib),hasNum=rd.s.length>0,good=mt.n&&mt.score<=35;
       if(!hasNum&&!(mt.n&&mt.score<=55)){skipped++;continue}
       tx.putImageData(im,0,0);
