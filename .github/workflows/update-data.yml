@@ -77,9 +77,11 @@ jobs:
       - name: Złóż stronę (bez state.json - to plik roboczy skryptu)
         run: |
           mkdir -p _site
-          python scripts/pack_index.py
+          python -m pip install Pillow==11.3.0
+          python scripts/build_stash_index.py --extended
+          python scripts/pack_index.py --extended
           cp -r index.html app.css js _site/
-          if [ -d data ]; then rsync -a --exclude 'state.json' data/ _site/data/; fi
+          if [ -d data ]; then rsync -a --exclude 'state.json' --exclude 'stash-full.json' data/ _site/data/; fi
           du -sh _site
 
       - uses: actions/configure-pages@v5

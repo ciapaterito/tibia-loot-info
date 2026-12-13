@@ -96,6 +96,13 @@ def build(pair):
         return old.get((n, u), []), n
 
 
+if "--extended" in sys.argv:
+    from restore_archive import restore
+
+    OUT = DATA / "stash-full.json"
+    for name, path in sorted(restore().items()):
+        items.setdefault(name, {}).setdefault("i", path)
+
 entries = []
 missing = []
 with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:

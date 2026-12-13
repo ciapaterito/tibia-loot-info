@@ -1,6 +1,6 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),zlib=require('node:zlib');
 const read=f=>fs.readFileSync(f,'utf8');
-const lib=JSON.parse(read('data/stash-index.json')).entries;
+const lib=JSON.parse(read(process.env.EXTENDED?'data/stash-full.json':'data/stash-index.json')).entries;
 const packed=JSON.parse(zlib.gunzipSync(fs.readFileSync('data/stash-v2.bin')));
 const {unpackSprite,approvedTemplates}=new Function(read('js/catalog.js')+';return {unpackSprite,approvedTemplates}')();
 assert.equal(packed.entries.length,lib.length);
@@ -69,4 +69,15 @@ if(before){
     const times=Array.from({length:5},()=>run(fn).ms).sort((a,b)=>a-b);
     console.log(fn===before?'main':'PR',times);
   }
+}
+
+assert.equal(records.bakragore.attacks.find(a=>a.ability.includes('Darkfield')).damage,'500');
+assert.ok(records.dragon.drops.some(([name,qty])=>name==='Gold Coin'&&qty==='1-105'));
+assert.ok(records.dragon.resistances.some(r=>r.element==='ice'&&r.damageTaken===110));
+assert.ok(records['darklight matter'].apiExp);
+const pearls=name=>lib.filter(e=>e.n===name).map(e=>[e.f,e.idx,e.rgb]);
+assert.deepEqual(pearls('Orichalcum Pearl'),pearls('White Pearl'));
+if(process.env.EXTENDED){
+ const indexed=new Set(lib.map(e=>e.n));
+ for(const n of Object.keys(JSON.parse(read('archive/sources.json'))))assert.ok(indexed.has(n),n);
 }

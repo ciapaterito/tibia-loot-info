@@ -2,6 +2,7 @@
 
 import base64
 import gzip
+import sys
 import json
 from pathlib import Path
 
@@ -21,7 +22,7 @@ def pack(e):
 
 
 if __name__ == "__main__":
-    raw = (DATA / "stash-index.json").read_bytes()
+    raw = (DATA / ("stash-full.json" if "--extended" in sys.argv else "stash-index.json")).read_bytes()
     index = json.loads(raw)
     packed = dict(
         version=2, missing=index["missing"], entries=list(map(pack, index["entries"]))

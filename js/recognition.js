@@ -65,25 +65,40 @@
     for(let y=4;y<32;y++)for(let x=4;x<32;x++){const p=y*36+x,q=p*3;if(!mask[p]&&Math.abs(s[q]-r)+Math.abs(s[q+1]-g)+Math.abs(s[q+2]-b)>85)out.push([x,y])}
     return out;
   }
+  const pixelOffsets=new WeakMap();
+  function offsetsFor(e){
+    let offsets=pixelOffsets.get(e);
+    if(!offsets){
+      offsets=Uint16Array.from(e.idx,v=>(v>>5)*36+(v&31));
+      pixelOffsets.set(e,offsets);
+    }
+    return offsets;
+  }
   function stashMatchEntries(s,mask,entries,foreground,cache){
     const top=[],cutoff=()=>top.length>=6?top[top.length-1].score:1e9;
     for(const e of entries){
       let eb=cache.get(e)??1e9;const occupancy=stashOccupancy(e),nameKey=spriteKey(e);
-      if(!cache.has(e))for(let oy=0;oy<4;oy++)for(let ox=0;ox<4;ox++){
-        let sum=0,cnt=0,limit=cutoff();
-        for(let j=0;j<e.idx.length;j++){
-          const pos=e.idx[j],bp=(oy+(pos>>5))*36+ox+(pos&31);
+      const offsets=offsetsFor(e),L=offsets.length,rgb=e.rgb;
+      const required=Math.min(30,Math.max(1,Math.ceil(L*.6)));
+      const limit=cutoff();
+      if(!cache.has(e))for(let step=0;step<16;step++){
+        const offset=step^10,ox=offset&3,oy=offset>>2,base=oy*36+ox;
+        const maxSum=Math.min(eb,limit)*L;
+        let sum=0,cnt=0;
+        for(let j=0;j<L;j++){
+          const bp=base+offsets[j];
           if(mask[bp])continue;
           const q=bp*3,o=j*3;
-          sum+=Math.abs(s[q]-e.rgb[o])+Math.abs(s[q+1]-e.rgb[o+1])+Math.abs(s[q+2]-e.rgb[o+2]);cnt++;
+          sum+=Math.abs(s[q]-rgb[o])+Math.abs(s[q+1]-rgb[o+1])+Math.abs(s[q+2]-rgb[o+2]);cnt++;
           // Safe lower-bound pruning: the final denominator cannot exceed the template's opaque-pixel count.
-          if(sum>limit*e.idx.length)break;
+          if(sum>maxSum)break;
         }
-        if(cnt<Math.min(30,Math.max(1,Math.ceil(e.idx.length*.6)))||sum>cutoff()*e.idx.length)continue;
+        if(cnt<required||sum>maxSum)continue;
         let mean=sum/cnt;if(mean>=eb||mean>cutoff())continue;
         let missing=0;for(const [x,y] of foreground){const xx=x-ox,yy=y-oy;if(xx<0||xx>=32||yy<0||yy>=32||!occupancy[yy*32+xx])missing++}
         mean+=foreground.length>=20?45*missing/foreground.length:0;
         if(mean<eb)eb=mean;
+        if(eb===0)break;
       }
       if(eb<=cutoff())cache.set(e,eb);
       if(!Number.isFinite(eb)||eb>=1e9)continue;

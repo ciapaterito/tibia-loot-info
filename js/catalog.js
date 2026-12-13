@@ -46,8 +46,8 @@ function approvedTemplates(rows,decode){
   const valid=new Map(), conflicts=new Set();
   for(const row of rows){
     if(typeof row?.item_name!=='string'||!row.item_name.trim()||row.item_name.length>120||
-       typeof row.feature_data!=='string'||row.feature_data.length>4400)continue;
-    const key=row.feature_data;
+       /[\x00-\x1f]/.test(row.item_name)||typeof row.feature_data!=='string'||row.feature_data.length>4400)continue;
+    const key=row.feature_data.trim();
     const f=decode(key);
     if(f?.size!==32||f.mode>1||!f.valid.some(Boolean))continue;
     if(valid.has(key)&&valid.get(key).item_name!==row.item_name)conflicts.add(key);

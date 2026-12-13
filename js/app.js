@@ -43,7 +43,7 @@
   }
   function loadLocalLoot(){
     if(LOCAL.lootP)return LOCAL.lootP;
-    return LOCAL.lootP=localJson('loot.json').then(j=>(LOCAL.loot=j||{})).catch(e=>{LOCAL.loot={};throw e});
+    return LOCAL.lootP=localJson('loot.json').then(j=>(LOCAL.loot=j||{})).catch(e=>{LOCAL.lootP=null;throw e});
   }
   function indexLocalItems(j){
     const npcs=Array.isArray(j?.npcs)?j.npcs:[],map=new Map();
@@ -60,21 +60,27 @@
   }
   function loadLocalItems(){
     if(LOCAL.itemsP)return LOCAL.itemsP;
-    return LOCAL.itemsP=Promise.all([localJson('items.json'),localJson('wiki-items.json').catch(()=>({})),localJson('legacy-items.json').catch(()=>({}))]).then(([j,extra,legacy])=>{
-      for(const [name,i] of Object.entries(extra))j.items[name]??={i};
+    return LOCAL.itemsP=Promise.all([localJson('items.json'),localJson('wiki-items.json').catch(()=>({})),localJson('legacy-items.json').catch(()=>({})),localJson('historical/names.json').catch(()=>({}))]).then(([j,extra,legacy,local])=>{
+      for(const [name,i] of Object.entries(extra))j.items[name]??={i:local[name]||i};
       indexLocalItems(j);
+      for(const [alias,name] of Object.entries({'Bone Teethpick':'Bone Toothpick','Dark Mushrooms':'Dark Mushroom','Wolf Teeth Chain':'Wolf Tooth Chain','Wimp Teeth Chain':'Wimp Tooth Chain','Lavafungi Ring':'Lavafungus Ring','Sabreteeth Fur':'Sabretooth Fur'})){
+        const original=LOCAL.items.get(name),prior=LOCAL.items.get(alias);
+        if(original)LOCAL.items.set(alias,{...prior,...original});
+      }
       for(const {name,canonical,sellers} of Object.values(legacy)){
         if(junkItem(name)||LOCAL.items.has(name)||name.includes(' and '))continue;
         const old=LOCAL.items.get(canonical);
         LOCAL.items.set(name,old|| (sellers.length?{sellers:sellers.map(([name,city,price])=>({name,city,price,url:npcUrl(name)}))}:{}));
       }
-      return LOCAL.items}).catch(()=>{LOCAL.items=new Map();return LOCAL.items});
+      itemCatalog=[...new Set([...itemCatalog,...LOCAL.items.keys()])].sort((a,b)=>a.localeCompare(b));
+      return LOCAL.items}).catch(()=>{LOCAL.itemsP=null;LOCAL.items??=new Map();return LOCAL.items});
   }
   async function localCreature(name){
     const race=LOCAL.races.get(name);if(!race)return null;
-    let loot;try{loot=(LOCAL.loot||await loadLocalLoot())[race]}catch{return null}
+    let loot;try{loot=(LOCAL.loot||await loadLocalLoot())[race]}catch{loot=null}
     const details=await combatRecord(name,localJson).catch(()=>null);
     if(details?.loot?.length)loot=[...new Set([...(loot||[]),...details.loot])];
+    if(!Array.isArray(loot)&&details)loot=[];
     if(!Array.isArray(loot))return null;
     const meta=creatureMeta.get(name);
     return{name,race,source:'Dane lokalne'+(localStamp()?' ('+localStamp()+')':''),imageUrl:meta?.imageUrl||'',loot:loot.map(item=>({item,expected:null}))};
@@ -278,7 +284,7 @@ let remoteItems=[],remoteT=null;
         if(remoteItems.length!==before){
           // Zdalnie znalezione itemy mają być dostępne również w ręcznym wyborze
           // Stasha i przy budowaniu biblioteki ikon dla kolejnych screenów.
-          if(typeof STASH!=='undefined')STASH.libP=null;
+          if(typeof STASH!=='undefined')resetEngine();
           renderStashItemOptions();
         }
       }
@@ -399,13 +405,13 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     return '<div class="creatureCombatWrap"><table class="creatureCombatTable"><thead><tr><th>Żywioł</th><th>Przyjmowane obrażenia</th><th>Interpretacja</th></tr></thead><tbody>'+sorted.map(r=>{
       if(r.damageTaken==null)return '<tr><td>'+esc(CREATURE_ELEMENT_LABELS[r.element]||r.element)+'</td><td>—</td><td>Brak danych</td></tr>';
       const v=Number(r.damageTaken),delta=v-100,cls=delta<0?'good':delta>0?'bad':'neutral';
-      const meaning=delta<0?'odporność '+Math.abs(delta).toFixed(0)+'%':delta>0?'podatność +'+delta.toFixed(0)+'%':'neutralnie';
+      const meaning=r.element==='healing'?'mnożnik leczenia':v<0?'leczenie':delta<0?'odporność '+Number(Math.abs(delta).toFixed(2))+'%':delta>0?'podatność +'+Number(delta.toFixed(2))+'%':'neutralnie';
       return '<tr><td>'+esc(CREATURE_ELEMENT_LABELS[r.element]||r.element)+'</td><td>'+esc(String(v).replace('.',','))+'%</td><td class="'+cls+'">'+meaning+'</td></tr>';
     }).join('')+'</tbody></table></div>';
   }
   function renderCreatureAttacks(rows){
     if(!Array.isArray(rows)||!rows.length)return '<div class="mini">TibiaWiki nie udostępniła tabeli ataków dla tego stworzenia.</div>';
-    return '<div class="creatureCombatWrap"><table class="creatureCombatTable"><thead><tr><th>Atak / zdolność</th><th>Obrażenia</th><th>Typ</th><th>Obszar</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.ability)+'</b></td><td>'+esc(r.damage||'—')+'</td><td>'+esc(r.element||'—')+'</td><td>'+esc(r.area||'—')+'</td></tr>').join('')+'</tbody></table></div>';
+    return '<div class="creatureCombatWrap"><table class="creatureCombatTable"><thead><tr><th>Atak / zdolność</th><th>Obrażenia</th><th>Typ</th><th>Obszar / efekt</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.ability)+'</b></td><td>'+esc(r.damage||'—')+'</td><td>'+esc(r.element||'—')+'</td><td>'+esc([r.area,r.condition].filter(Boolean).join(' • ')||'—')+'</td></tr>').join('')+'</tbody></table></div>';
   }
   function renderCreatureDetails(){
     const out=document.getElementById('creatureDetailsMain');if(!out)return;
@@ -417,16 +423,21 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       if(!entry)return '<div class="creatureDetailCard"><b>'+esc(m.name)+'</b><div class="mini">Dane szczegółowe nie zostały jeszcze pobrane.</div></div>';
       if(entry.status==='loading')return '<div class="creatureDetailCard"><b>'+esc(m.name)+'</b><div class="mini">Pobieram szczegóły z TibiaData…</div></div>';
       if(entry.status==='error')return '<div class="creatureDetailCard"><b>'+esc(m.name)+'</b><div class="status warn">Nie udało się pobrać szczegółów: '+esc(entry.error||'błąd API')+'</div></div>';
-      const c=entry.data||{},combat=entry.wiki||{},stats=[['HP',c.hitpoints],['Experience',c.experience_points],...Object.entries({level:'Bestiary',occurrence:'Rarity',armor:'Armor',mitigation:'Mitigation',speed:'Speed',maxdamage:'Max DMG (szac.)',kills:'Bestiary kills',charm:'Charm Points'}).map(([k,label])=>[label,combat.fields?.[k]])];
+      const c=entry.data||{},combat=entry.wiki||{},stats=[['HP',c.hitpoints],['Experience',c.experience_points],...Object.entries({bestiaryclass:'Bestiary',level:'Trudność',occurrence:'Występowanie',bosstiaryclass:'Bosstiary',attacktype:'Styl ataku',runsat:'Ucieka przy HP',walksthrough:'Przechodzi przez',walksaround:'Omija',paraimmune:'Odporność na paraliż (Wiki)',pushable:'Można przesunąć',pushobjects:'Przesuwa obiekty',illusionable:'Illusion',armor:'Armor',mitigation:'Mitigation',speed:'Speed',maxdamage:'Max DMG (szac.)',kills:'Bestiary kills',charm:'Charm Points'}).map(([k,label])=>[label,combat.fields?.[k]])];
+      if(typeof c.be_paralysed==='boolean'&&combat.fields?.paraimmune?.toLowerCase()===(c.be_paralysed?'yes':'no')){
+        stats.push(['Paraliż','Rozbieżność Wiki / TibiaData']);
+      }
+      if(c.apiExp!=null)stats.push(['EXP wg TibiaData (różnica)',c.apiExp]);
+      for(const row of stats)if(['HP','Experience','Armor','Mitigation','Charm Points','Bestiary kills','Odporność na paraliż (Wiki)'].includes(row[0]))row[1]??='Brak danych';
       if(c.be_summoned===true&&Number(c.summoned_mana)>0)stats.push(['Mana summon',c.summoned_mana]);
       if(c.be_convinced===true&&Number(c.convinced_mana)>0)stats.push(['Mana convince',c.convinced_mana]);
-      const abilities=[['Summon',c.be_summoned],['Convince',c.be_convinced],['Paralyze',c.be_paralysed],['Widzenie niewidzialnych',c.see_invisible],['Lootable',c.is_lootable]];
+      const abilities=[['Summon',c.be_summoned],['Convince',c.be_convinced],['Można sparaliżować (TibiaData)',c.be_paralysed],['Widzenie niewidzialnych',c.see_invisible??({yes:true,no:false})[combat.fields?.senseinvis?.toLowerCase()]],['Lootable',c.is_lootable]];
       const abilityHtml=abilities.filter(x=>typeof x[1]==='boolean').map(x=>'<span class="toolPill">'+esc(x[0])+': '+(x[1]?'tak':'nie')+'</span>').join('');
       const fallbackCombat=[['Całkowita odporność',c.immune],['Odporność na',c.strong],['Podatność na',c.weakness],['Leczy się od',c.healed]].filter(x=>Array.isArray(x[1])&&x[1].length).map(x=>'<div class="creaturePillGroup"><b>'+esc(x[0])+'</b>'+creaturePills(x[1])+'</div>').join('');
       const resistanceHtml=renderCreatureResistances(combat.resistances);
       const attackHtml=renderCreatureAttacks(combat.attacks);
-      const combatNote=(!resistanceHtml||!combat.attacks?.length)?'<div class="creatureDataNote">TibiaData v5 nie udostępnia procentowych odporności ani tabeli ataków. Rozszerzone dane bojowe są pobierane osobno z TibiaWiki; brak sekcji oznacza, że wiki nie zwróciła jej dla tej strony.</div>':'';
-      return '<div class="creatureDetailCard"><div class="creatureDetailHead">'+(validImg(c.image_url)?'<img src="'+esc(c.image_url)+'" alt="">':'')+'<div><div class="creatureDetailName">'+esc(c.name||m.name)+'</div><div class="creatureDetailMeta">'+esc(c.race||'')+' • '+esc(entry.version||API_VERSION)+'</div></div></div><div class="creatureStatGrid">'+stats.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='' ).map(x=>'<div class="creatureStat"><b>'+esc(typeof x[1]==='number'?nf.format(x[1]):String(x[1]))+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>'+(abilityHtml?'<div class="creaturePillGroup"><b>Możliwości</b><div class="toolPills">'+abilityHtml+'</div></div>':'')+(resistanceHtml?'<div class="creaturePillGroup"><b>Odporności i podatności na żywioły</b>'+resistanceHtml+'</div>':'')+(attackHtml?'<div class="creaturePillGroup"><b>Ataki i zdolności (z czego bije)</b>'+attackHtml+'</div>':'')+fallbackCombat+(combat.loot?.length?'<div class="creaturePillGroup"><b>Loot</b>'+creaturePills(combat.loot)+'</div>':'')+(combatNote?combatNote:'')+'<div class="creatureSource"><span class="mini">Dane bojowe: '+(combat.source?'TibiaWiki':'brak')+'</span><a class="sourceLink" href="'+wiki(combat.name||m.name)+'" target="_blank" rel="noopener noreferrer">Otwórz stronę stworzenia ↗</a></div></div>';
+      const combatNote=(!resistanceHtml||!combat.attacks?.length)?'<div class="creatureDataNote">Brak potwierdzonych danych dla części pól.</div>':'';
+      return '<div class="creatureDetailCard"><div class="creatureDetailHead">'+(validImg(c.image_url)?'<img src="'+esc(c.image_url)+'" alt="">':'')+'<div><div class="creatureDetailName">'+esc(c.name||m.name)+'</div><div class="creatureDetailMeta">'+esc(c.race||'')+' • '+esc(entry.version||API_VERSION)+'</div></div></div><div class="creatureStatGrid">'+stats.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='' ).map(x=>'<div class="creatureStat"><b>'+esc(typeof x[1]==='number'?nf.format(x[1]):String(x[1]))+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>'+(abilityHtml?'<div class="creaturePillGroup"><b>Możliwości</b><div class="toolPills">'+abilityHtml+'</div></div>':'')+(resistanceHtml?'<div class="creaturePillGroup"><b>Odporności i podatności na żywioły</b>'+resistanceHtml+'</div>':'')+(attackHtml?'<div class="creaturePillGroup"><b>Ataki i zdolności (z czego bije)</b>'+attackHtml+'</div>':'')+fallbackCombat+(combat.loot?.length?'<div class="creaturePillGroup"><b>Loot</b>'+creaturePills(combat.drops?.map(([item,amount,chance])=>[item,amount?'× '+amount:null,chance].filter(Boolean).join(' '))||combat.loot)+'</div>':'')+(combatNote?combatNote:'')+'<div class="creatureSource"><span class="mini">Dane bojowe: '+(combat.source?'TibiaWiki':'brak')+'</span><a class="sourceLink" href="'+wiki(combat.name||m.name)+'" target="_blank" rel="noopener noreferrer">Otwórz stronę stworzenia ↗</a></div></div>';
     }).join('')+'</div>';
   }
   async function loadCreatureDetail(name){
@@ -463,7 +474,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
 
   function renderAll(){renderMobs();renderLoot();renderNpc();renderMobsTab();renderCreatureDetails();updateMeta();saveState();if(document.getElementById('appCreatureDetails')?.style.display==='block')loadSelectedCreatureDetails()}
   async function enrichItems(names){const list=[...new Set(names)];let done=0,t=null;const tick=()=>{if(t)return;t=setTimeout(()=>{t=null;renderLoot();renderNpc()},500)};const jobs=list.map(n=>getItem(n).catch(()=>{}).then(()=>{done++;if(done<list.length)setStatus('Ceny NPC: '+done+'/'+list.length,'busy');tick()}));renderLoot();renderNpc();await Promise.all(jobs);clearTimeout(t);renderLoot();renderNpc()}
-  async function addMob(name){if(!name||state.mobs.some(m=>m.name.toLowerCase()===name.toLowerCase()))return;const m={name,loading:true,error:null};state.mobs.push(m);renderAll();setStatus('Pobieram loot: '+name,'busy');try{const d=await getCreature(name);m.loading=false;itemCatalog=[...new Set([...itemCatalog,...d.loot.map(x=>x.item).filter(x=>!junkItem(x))])].sort((a,b)=>a.localeCompare(b));if(typeof STASH!=='undefined')STASH.libP=null;renderAll();if(d.partial)setStatus('⚠ '+name+': API niedostępne — niepełna lista z bazy lokalnej','warn');else setStatus(name+': '+d.loot.length+' itemów • pobieram ceny NPC…','busy');await enrichItems(d.loot.map(x=>x.item));if(!d.partial)setStatus('Dane gotowe • '+d.loot.length+' itemów ('+name+')','ok')}catch(e){m.loading=false;m.error=e.message||'Nie udało się pobrać danych';setStatus('Nie udało się pobrać: '+name,'bad')}renderAll()}
+  async function addMob(name){if(!name||state.mobs.some(m=>m.name.toLowerCase()===name.toLowerCase()))return;const m={name,loading:true,error:null};state.mobs.push(m);renderAll();setStatus('Pobieram loot: '+name,'busy');try{const d=await getCreature(name);m.loading=false;itemCatalog=[...new Set([...itemCatalog,...d.loot.map(x=>x.item).filter(x=>!junkItem(x))])].sort((a,b)=>a.localeCompare(b));if(typeof STASH!=='undefined')resetEngine();renderAll();if(d.partial)setStatus('⚠ '+name+': API niedostępne — niepełna lista z bazy lokalnej','warn');else setStatus(name+': '+d.loot.length+' itemów • pobieram ceny NPC…','busy');await enrichItems(d.loot.map(x=>x.item));if(!d.partial)setStatus('Dane gotowe • '+d.loot.length+' itemów ('+name+')','ok')}catch(e){m.loading=false;m.error=e.message||'Nie udało się pobrać danych';setStatus('Nie udało się pobrać: '+name,'bad')}renderAll()}
   const IMBUES={
     Void:{sub:'Mana Leech',icon:'◈',main:true,levels:{Basic:[['Rope Belts',25]],Intricate:[['Rope Belts',25],['Silencer Claws',25]],Powerful:[['Rope Belts',25],['Silencer Claws',25],['Some Grimeleech Wings',5]]}},
     Vampirism:{sub:'Life Leech',icon:'♥',main:true,levels:{Basic:[['Vampire Teeth',25]],Intricate:[['Vampire Teeth',25],['Bloody Pincers',15]],Powerful:[['Vampire Teeth',25],['Bloody Pincers',15],['Piece of Dead Brain',5]]}},
@@ -737,7 +748,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   function stashFeatureDecode(data){
     const b=stashBytesDecode(data);if(!b)return null;
     const v3=b.length===3208&&b[0]===84&&b[1]===66&&b[2]===3;
-    if(v3){const payload=b.subarray(8);if(payload.length!==3200||b[6]!==32)return null;return{rgb:payload.subarray(0,3072),valid:payload.subarray(3072),quantity:b[4]+b[5]*256,mode:b[3],version:3,size:32}}
+    if(v3){const payload=b.subarray(8);if(payload.length!==3200||b[6]!==32||b[3]>1||b[7]!==0)return null;return{rgb:payload.subarray(0,3072),valid:payload.subarray(3072),quantity:b[4]+b[5]*256,mode:b[3],version:3,size:32}}
     const v2=b.length===2119&&b[0]===84&&b[1]===66&&b[2]===2,off=v2?6:0,payload=b.subarray(off);
     if(payload.length!==2113)return null;
     return{rgb:payload.subarray(0,2028),valid:payload.subarray(2028),quantity:v2?(b[4]+b[5]*256):0,mode:v2?b[3]:0,version:v2?2:1,size:26};
@@ -761,7 +772,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   }
 
   // ---- Wspólna baza wzorców Stash (Supabase) ----
-  // Przeglądarka korzysta wyłącznie z publishable key. RLS pozwala tylko czytać
+  // Przeglądarka korzysta wyłącznie z publishable key. Zakładana konfiguracja RLS pozwala czytać
   // zatwierdzone wzorce i dodawać propozycje; zatwierdzaniem zajmuje się właściciel w panelu.
   const STASH_CLOUD={client:null,loadP:null,lastLoad:0,templates:[],error:''};
   function stashCloudStatus(message,kind=''){
@@ -777,7 +788,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       stashCloudStatus('Wspólna baza: nie załadowała się biblioteka Supabase. Lokalna pamięć nadal działa.','warn');return false;
     }
     try{
-      STASH_CLOUD.client=window.supabase.createClient(cfg.url,cfg.publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+      STASH_CLOUD.client=window.supabase.createClient(cfg.url,cfg.publishableKey,{global:{fetch:(url,opts)=>fetch(url,{...opts,signal:opts?.signal||AbortSignal.timeout(12000)})},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
       stashCloudStatus('Wspólna baza: połączono. Pobieram zatwierdzone wzorce…','busy');
       loadRemoteStashTemplates(true).catch(e=>{STASH_CLOUD.error=String(e?.message||e);stashCloudStatus('Wspólna baza: błąd pobierania ('+STASH_CLOUD.error+'). Lokalna pamięć działa.','warn')});
       return true;
@@ -834,6 +845,9 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   }
   async function stashSubmitCorrection(r,featureData,mode){
     if(!STASH_CLOUD.client||!featureData||!r?.item)return false;
+    const decoded=stashFeatureDecode(featureData);
+    if(decoded?.size!==32||decoded.mode!==mode||!decoded.valid.some(Boolean)||
+       !r.item.trim()||r.item.trim().length>120||/[\x00-\x1f]/.test(r.item))return false;
     if(!window.crypto?.subtle){stashCloudStatus('Wspólna baza: przeglądarka nie udostępnia bezpiecznego haszowania.','warn');return false}
     try{
       const digest=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(featureData));
@@ -1074,7 +1088,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
     const sd=m?Math.sqrt(s2/(3*m)):0;return{G,tol:Math.max(4,Math.min(16,Math.round(3*sd+2))),ext:0}}
   function stashRead(d,W,sx,sy,dc){
     const G=dc?dc.G:191,tol=dc?dc.tol:2,ext=dc&&dc.ext?dc.ext:0,noisy=tol>3,gLo=G-ext-tol,gHi=G+tol+(ext?4:0);
-    const m=[];for(let r=0;r<12;r++){const row=new Uint8Array(40);for(let c=0;c<40;c++){const x=sx-8+c,y=sy+19+r;if(x<0||x>=W)continue;const p=(y*W+x)*4;{const r=d[p],g=d[p+1],b=d[p+2];row[c]=r>=gLo&&r<=gHi&&g>=gLo&&g<=gHi&&b>=gLo&&b<=gHi&&(!ext||Math.max(r,g,b)-Math.min(r,g,b)<=8)?1:0}}m.push(row)}
+    const m=[];for(let r=0;r<12;r++){const row=new Uint8Array(40);for(let c=0;c<40;c++){const x=sx-8+c,y=sy+19+r;if(x<0||x>=W)continue;const p=(y*W+x)*4;{const r=d[p],g=d[p+1],b=d[p+2];row[c]=noisy&&Math.max(r,g,b)-Math.min(r,g,b)<=40&&Math.abs((r+2*g+b)/4-G)<=Math.max(14,tol+3)?1:r>=gLo&&r<=gHi&&g>=gLo&&g<=gHi&&b>=gLo&&b<=gHi&&(!ext||Math.max(r,g,b)-Math.min(r,g,b)<=8)?1:0}}m.push(row)}
     const col=c=>{for(let r=0;r<12;r++)if(m[r][c])return true;return false};
     const fit=(e0,c0)=>{let bst=null,bs=99;for(const g of GLK){const gw=g.rows[0].length,gh=g.rows.length,top=gh===8?2:8;if(e0-gw+1<c0)continue;let miss=0,extra=0;for(let r=0;r<gh;r++)for(let k=0;k<gw;k++){const a=m[top+r]?m[top+r][e0-gw+1+k]:0,t=g.rows[r][k]==='#'?1:0;if(t&&!a)miss++;else if(!t&&a)extra++}const sc=miss*4+extra;if(miss<=(noisy?3:1)&&sc<bs){bs=sc;bst={g,gw,top,left:e0-gw+1}}}return bs<=(noisy?20:10)?bst:null};
     const out=[],digitPixels=[];let c=0,minC=99,bad=false;
@@ -1089,6 +1103,54 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
         if(tmp.length){out.push(...tmp);fits.forEach(f=>markGlyph(f.g,f.left,f.top));bad=true}else if(like){out.push('?');bad=true;minC=Math.min(minC,c)}}
       c=e+1}
     return{s:out.join(''),minC,bad,digitPixels}}
+  // Match sampled glyphs directly when downscaling or JPEG noise breaks column segmentation.
+  function readSoft(d,W,x,y,dc,warp){
+    const hits=[],digits=[];
+    const sx=warp?.x||Array.from({length:36},(_,i)=>i);
+    const sy=warp?.y||sx;
+    let end=34,quality=0;
+    while(end>=5){
+      let best;
+      for(const {c,rows} of GLK){
+        if(c===',')continue;
+        const width=rows[0].length;
+        for(let right=end+(warp?1:0);right>=Math.max(width,end-(digits.length?3:5));right--){
+          const left=right-width;
+          let missed=0,extra=0,count=0;
+          const marks=[];
+          for(let j=20;j<32;j++)for(let i=Math.max(0,left-1);i<Math.min(36,right+1);i++){
+            const p=((y+j)*W+x+i)*4;
+            const on=rows[sy[j]-23]?.[sx[i]-left]==='#';
+            const delta=Math.abs((d[p]+2*d[p+1]+d[p+2])/4-dc.G);
+            const neutral=Math.max(d[p],d[p+1],d[p+2])-Math.min(d[p],d[p+1],d[p+2]);
+            const seen=delta<=(dc.tol>3?22:4)&&neutral<=(dc.tol>3?48:14);
+            if(on){count++;if(seen)marks.push([j-21,i+6]);else missed++}
+            else if(seen)extra++;
+          }
+          if(count<8||missed>count*.28)continue;
+          const score=(missed*1.5+extra)/count;
+          if(score<.45&&(!best||score<best.score))best={score,left,marks,c};
+        }
+      }
+      if(!best)break;
+      quality+=1-best.score;hits.push(...best.marks);digits.unshift(best.c);end=best.left-1;
+    }
+    return {quality,s:digits.join(''),digitPixels:hits,bad:true,minC:end+7};
+  }
+  function readCount(d,W,x,y,dc,warp){
+    const base=stashRead(d,W,x+2,y+2,dc);
+    if((!warp&&dc.tol<=3)||base.s.includes(','))return base;
+    let soft=readSoft(d,W,x,y,dc,warp);
+    if(warp){
+      for(const wx of warp.xs)for(const wy of warp.ys){
+        const r=readSoft(d,W,x,y,dc,{x:wx,y:wy});
+        if(r.quality>soft.quality)soft=r;
+      }
+    }
+    if(soft.s&&(warp||base.bad||soft.s.length>base.s.length))return soft;
+    return base;
+  }
+
   function stashApplyDigitMask(rd,mask){
     // stashRead analizuje ten sam obszar co licznik i zwraca piksele znaków,
     // które faktycznie weszły do rozpoznanej sekwencji. Nie wycinamy całej
@@ -1100,40 +1162,85 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       }
     }
   }
+  let engine;
+  function resetEngine(){
+    STASH.libP=null;
+    engine?.then(instance=>instance.close()).catch(()=>{});
+    engine=null;
+  }
+  async function localEngine(){
+    const lib=await stashLib();
+    return {length:lib.length,names:new Set(lib.map(x=>x.n)).size,
+      match:(px,mask)=>stashMatch(px,mask,lib),close(){}};
+  }
+  async function createEngine(){
+    let worker,sequence=0;
+    const pending=new Map();
+    function close(){
+      worker?.terminate();
+      for(const finish of pending.values())finish({error:'Worker stopped'});
+      pending.clear();
+    }
+    function request(data){
+      return new Promise((resolve,reject)=>{
+        const id=++sequence;
+        const timer=setTimeout(()=>{pending.delete(id);reject(Error('Stash timeout'))},30000);
+        pending.set(id,({result,error})=>{
+          clearTimeout(timer);
+          pending.delete(id);
+          if(error)reject(Error(error));else resolve(result);
+        });
+        worker.postMessage({id,...data});
+      });
+    }
+    try{
+      worker=new Worker('js/worker.js');
+      worker.onmessage=({data})=>pending.get(data.id)?.(data);
+      worker.onerror=close;
+      const stats=await request({base:new URL(DATA,document.baseURI).href});
+      let fallback;
+      return {...stats,close,async match(px,mask){
+        if(!fallback)try{return await request({px,mask})}catch{close();fallback=localEngine()}
+        return (await fallback).match(px,mask);
+      }};
+    }catch{close();return localEngine()}
+  }
+
+
   async function stashAnalyze(file){
     const msg=document.getElementById('stashMsg');msg.textContent='Wczytuję wspólną bazę i grafiki itemów…';
-    try{await loadRemoteStashTemplates()}catch{}
-    const lib=await stashLib();if(!lib.length){msg.textContent='Nie udało się wczytać grafik itemów. Sprawdź dostęp do katalogu data/ oraz TibiaWiki.';return}
-    const iconNames=new Set(lib.map(x=>x.n)).size;
+    try{await Promise.race([loadRemoteStashTemplates(),new Promise(resolve=>setTimeout(resolve,2000))])}catch{}
+    const lib=await (engine??=createEngine());if(!lib.length){resetEngine();msg.textContent='Nie udało się wczytać grafik itemów. Sprawdź dostęp do katalogu data/ oraz TibiaWiki.';return}
+    const iconNames=lib.names;
     msg.textContent='Analizuję '+(file.name||'screen')+'… ('+lib.length+' wariantów ikon w indeksie)';await new Promise(r=>setTimeout(r,10));
     const bmp=await createImageBitmap(file),cv=document.createElement('canvas');
     cv.width=bmp.width;cv.height=bmp.height;
     const cx=cv.getContext('2d',{willReadFrequently:true});
     cx.drawImage(bmp,0,0);bmp.close();
-    const {d,W,slots,scale}=detectSlots(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);
+    const {d,W,slots,scale,warps}=detectSlots(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);
     if(!slots.length){msg.textContent='Nie wykryłem siatki. Użyj PNG z co najmniej dwoma sąsiednimi slotami.';return}
     const id=++STASH.id;const startRow=STASH.rows.length;let ok=0,low=0,skipped=0,expandedMatches=0,fullMatches=0;const tc=document.createElement('canvas');tc.width=tc.height=32;const tx=tc.getContext('2d');
     const dc=stashDigitColor(d,W,slots);let si=0;
     for(const[x0,y0]of slots){
       if(++si%10===0){msg.textContent='Analizuję '+(file.name||'screen')+'… '+si+'/'+slots.length;await new Promise(r=>setTimeout(r,0))}
-      const sx=x0+2,sy=y0+2;const rd=stashRead(d,W,sx,sy,dc),mask=new Uint8Array(36*36);
+      const sx=x0+2,sy=y0+2;const rd=readCount(d,W,x0,y0,dc,warps[si-1]),mask=new Uint8Array(36*36);
       const px=new Uint8Array(36*36*3),im=tx.createImageData(32,32);
       for(let y=0;y<36;y++)for(let x=0;x<36;x++){const p=((y0+y)*W+x0+x)*4,q=(y*36+x)*3;px[q]=d[p];px[q+1]=d[p+1];px[q+2]=d[p+2]}
       for(let y=0;y<32;y++)for(let x=0;x<32;x++){const p=((sy+y)*W+sx+x)*4,o=(y*32+x)*4;im.data[o]=d[p];im.data[o+1]=d[p+1];im.data[o+2]=d[p+2];im.data[o+3]=255}
       stashApplyDigitMask(rd,mask);
       const digits=rd.s.replace(/,/g,''),num=/^\d+$/.test(digits)?parseInt(digits,10):null,qty=num==null?1:num;
       const learnTemplate=stashFeatureEncode(px,mask,qty,0),fullMask=new Uint8Array(36*36),learnTemplateFull=stashFeatureEncode(px,fullMask,qty,1);
-      const learned=stashFind(learnTemplate,learnTemplateFull,qty),visual=stashMatch(px,mask,lib),mt=stashMergeCandidates(visual,learned),hasNum=rd.s.length>0;
+      const learned=stashFind(learnTemplate,learnTemplateFull,qty),visual=await lib.match(px,mask),mt=stashMergeCandidates(visual,learned),hasNum=rd.s.length>0;
       if(visual.searchMode==='expanded')expandedMatches++;else if(visual.searchMode==='full')fullMatches++;
       const learnBest=learned[0]||null,learnSecond=learned.find(x=>stashNameKey(x.n)!==stashNameKey(learnBest?.n)),visualBest=visual.candidates?.[0]||null,visualSecond=visual.candidates?.find(x=>stashNameKey(x.n)!==stashNameKey(visualBest?.n));
       const learnedGap=learnSecond?learnSecond.score-learnBest.score:999;
       const learnedStrong=!!(learnBest&&learnedGap>=5&&((learnBest.score<=2)||(learnBest.score<=8&&(learnBest.samples||1)>=2)));
       const visualGap=visualSecond?visualSecond.score-visualBest.score:999;
       const visualStrong=!!(visualBest&&visualBest.score<=24&&visualGap>=12);
-      const chosen=visualStrong?visualBest:(learnedStrong?learnBest:null),good=!!chosen,best=chosen||mt.candidates?.[0]||null;
+      const chosen=visualGap===0?null:visualStrong?visualBest:(learnedStrong?learnBest:null),good=!!chosen,best=chosen||mt.candidates?.[0]||null;
       if(!hasNum&&!(best&&best.score<=55)){skipped++;continue}
       tx.putImageData(im,0,0);
-      const flags=[];if(!good)flags.push((mt.candidates||[]).some(x=>x.score<=85)?'potwierdź item':'nierozpoznany item');if(num==null)flags.push(hasNum?'nieczytelna liczba (odczyt: '+rd.s+')':'brak liczby');
+      const flags=[];if(num!=null&&(rd.bad||scale<1))flags.push('potwierdź ilość');if(!good)flags.push((mt.candidates||[]).some(x=>x.score<=85)?'potwierdź item':'nierozpoznany item');if(num==null)flags.push(hasNum?'nieczytelna liczba (odczyt: '+rd.s+')':'brak liczby');
       if(good)ok++;else low++;
       STASH.rows.push({id,learnTemplate,learnTemplateFull,thumb:tc.toDataURL(),item:good?chosen.n:'',count:qty,flags,score:chosen?.score??best?.score??mt.score,candidates:(mt.candidates||[]).filter(x=>x.score<=85).slice(0,6)});
     }

@@ -1,6 +1,6 @@
 """Rebuild local combat data from TibiaWiki and TibiaData. Run from repository root."""
 
-import json, urllib.parse, urllib.request, time, pathlib, concurrent.futures
+import json, urllib.parse, urllib.request, time, concurrent.futures
 
 
 def query(**kw):
@@ -36,37 +36,38 @@ import tempfile
 
 with tempfile.TemporaryDirectory() as work:
     cache = Path(work)
-    ns = [x["n"] for x in json.load(open("data/creatures.json",encoding="utf8"))["list"]] + [
-        "Monk of the Order"
-    ]
-    params = {}
-    while True:
-        url = "https://tibia.fandom.com/api.php?" + urllib.parse.urlencode(
-            dict(
-                action="query",
-                format="json",
-                list="categorymembers",
-                cmtype="page",
-                cmlimit=500,
-                cmtitle="Category:Bestiary Creatures",
-                **params,
+    ns = [
+        x["n"] for x in json.load(open("data/creatures.json", encoding="utf8"))["list"]
+    ] + ["Monk of the Order"]
+    for category in ("Bestiary Creatures", "Bosses"):
+        params = {}
+        while True:
+            url = "https://tibia.fandom.com/api.php?" + urllib.parse.urlencode(
+                dict(
+                    action="query",
+                    format="json",
+                    list="categorymembers",
+                    cmtype="page",
+                    cmlimit=500,
+                    cmtitle="Category:" + category,
+                    **params,
+                )
             )
-        )
-        d = json.load(
-            urllib.request.urlopen(
-                urllib.request.Request(
-                    url,
-                    headers={
-                        "User-Agent": "TibiaLootInfo/1.0 (github.com/ciapaterito/tibia-loot-info)"
-                    },
-                ),
-                timeout=30,
+            d = json.load(
+                urllib.request.urlopen(
+                    urllib.request.Request(
+                        url,
+                        headers={
+                            "User-Agent": "TibiaLootInfo/1.0 (github.com/ciapaterito/tibia-loot-info)"
+                        },
+                    ),
+                    timeout=30,
+                )
             )
-        )
-        ns.extend(e["title"] for e in d["query"]["categorymembers"])
-        if "continue" not in d:
-            break
-        params = d["continue"]
+            ns.extend(e["title"] for e in d["query"]["categorymembers"])
+            if "continue" not in d:
+                break
+            params = d["continue"]
     ns = list(dict.fromkeys(ns))
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         for i, q in enumerate(
@@ -90,11 +91,20 @@ with tempfile.TemporaryDirectory() as work:
             return x["n"].lower(), {}
 
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        d = dict(pool.map(api, json.load(open("data/creatures.json",encoding="utf8"))["list"]))
+        d = dict(
+            pool.map(
+                api, json.load(open("data/creatures.json", encoding="utf8"))["list"]
+            )
+        )
         api = d
     from pathlib import Path
     import re
 
+    existing = (
+        json.loads(Path("data/combat.json").read_bytes())["records"]
+        if Path("data/combat.json").exists()
+        else {}
+    )
     db = {}
     levels = dict(
         zip(
@@ -124,23 +134,61 @@ with tempfile.TemporaryDirectory() as work:
                 if re.fullmatch(r"-?\d+(\.\d+)?", v):
                     return float(v) if "." in v else int(v)
 
-            if num("hp") is None:
+            if num("hp") is None or (
+                p["title"].lower() not in existing
+                and not fields.get("bestiarylevel")
+                and fields.get("isboss", "").lower() != "yes"
+            ):
                 continue
             s = re.sub(r"\[\[(?:[^|\]]+\|)?([^\]]+)\]\]", r"\1", s)
+            abilities = re.search(
+                r"(?ims)^\| *abilities *= *(.*?)(?=^\| *\w+ *=|\Z)", s
+            )
+            ability_text = abilities.group(1) if abilities else ""
             a = []
             for t, args in re.findall(
-                r"\{\{(Ability|Melee|Healing)\|([^{}]*)(?:\{|})", s, re.I
+                r"\{\{(Ability|Melee|Healing|Summon)\|([^{}]*)(?:\{|})",
+                ability_text,
+                re.I,
             ):
                 parts = [
                     x.strip() for x in args.split("|") if "=" not in x and x.strip()
                 ]
                 kw = dict(x.strip().split("=", 1) for x in args.split("|") if "=" in x)
                 title = parts.pop(0) if t.lower() == "ability" and parts else t
+                if t.lower() == "summon" and parts:
+                    title = (
+                        "Summon "
+                        + parts[0]
+                        + (
+                            " × " + parts[1]
+                            if len(parts) > 1 and parts[1].isdigit()
+                            else ""
+                        )
+                    )
+                    parts = []
+                if (
+                    t.lower() == "healing"
+                    and parts
+                    and re.search("[a-zA-Z]", parts[0])
+                    and not re.search("[0-9]", parts[0])
+                ):
+                    title = parts.pop(0)
+                damage = kw.get("range") or next(iter(parts), None)
+                if damage in ("?", "--", ""):
+                    damage = None
+                element = kw.get("element") or (parts[1] if len(parts) > 1 else None)
+                if t.lower() == "healing":
+                    element = "healing"
+                if element in ("?", "--", "None"):
+                    element = None
                 a.append(
                     dict(
                         ability=title,
-                        damage=next(iter(parts), kw.get("range")),
-                        element=kw.get("element"),
+                        damage=damage,
+                        element=element,
+                        area=kw.get("area"),
+                        condition=kw.get("condition"),
                     )
                 )
             res = []
@@ -148,7 +196,7 @@ with tempfile.TemporaryDirectory() as work:
                 e
             ) in "physical earth fire death energy holy ice drown hpdrain heal".split():
                 v = num(e + ("mod" if e == "heal" else "dmgmod"))
-                if v != None:
+                if v is not None:
                     res.append(
                         dict(
                             element={"hpdrain": "life drain", "heal": "healing"}.get(
@@ -170,8 +218,65 @@ with tempfile.TemporaryDirectory() as work:
                     if occ == "Very Rare"
                     else charm,
                 )
+            for key in [
+                "bestiaryclass",
+                "bosstiaryclass",
+                "attacktype",
+                "walksthrough",
+                "walksaround",
+                "paraimmune",
+                "senseinvis",
+                "pushable",
+                "pushobjects",
+                "illusionable",
+                "isboss",
+            ]:
+                value = fields.get(key)
+                if (
+                    value
+                    and value not in ("?", "--", "-")
+                    and not any(c in value for c in "{}[]<>")
+                ):
+                    f[key] = value
+            if num("runsat") is not None:
+                f["runsat"] = num("runsat")
             name = p["title"]
-            loot = re.findall(r"\{\{Loot Item\|(?:[\d,-]+\|)?([^|{}]+)", s, re.I)
+            drops = []
+            for text in re.findall(r"\{\{Loot Item\|([^{}]+)\}\}", s, re.I):
+                values = [v.strip() for v in text.split("|")]
+                amount = (
+                    values.pop(0)
+                    if len(values) > 1
+                    and re.fullmatch(r"[\d,]+(?:[-–][\d,]+)?\??", values[0])
+                    else None
+                )
+                item = values.pop(0)
+                if (
+                    not item
+                    or item in ("?", "--", "Nothing")
+                    or re.match(r"^\d+[-?]", item)
+                ):
+                    continue
+                chance = next(
+                    (
+                        v
+                        for v in values
+                        if v.lower()
+                        in (
+                            "always",
+                            "common",
+                            "uncommon",
+                            "semi-rare",
+                            "rare",
+                            "very rare",
+                            "very common",
+                        )
+                        or re.fullmatch(r"\d+(?:\.\d+)?%", v)
+                    ),
+                    None,
+                )
+                drops.append([item, amount, chance])
+            loot = list(dict.fromkeys(d[0] for d in drops))
             db[name.lower()] = dict(
                 name=name,
                 hitpoints=num("hp"),
@@ -180,11 +285,12 @@ with tempfile.TemporaryDirectory() as work:
                 resistances=res,
                 attacks=a,
                 loot=loot,
+                drops=drops,
                 source=rev["revid"],
             )
-            if fields.get("plural"):
+            if fields.get("plural") and fields.get("isboss", "").lower() != "yes":
                 aliases[fields["plural"].lower()] = name.lower()
-    m = json.load(open("data/creatures.json",encoding="utf8"))["list"]
+    m = json.load(open("data/creatures.json", encoding="utf8"))["list"]
     aliases.update(
         {
             "butterflies": "butterfly (purple)",
@@ -220,6 +326,10 @@ with tempfile.TemporaryDirectory() as work:
     for key, entry in api.items():
         record = db.get(aliases.get(key, key))
         if record:
+            if record["experience_points"] is not None and record[
+                "experience_points"
+            ] != entry.get("experience_points"):
+                record["apiExp"] = entry.get("experience_points")
             for field, value in entry.items():
                 if record.get(field) is None:
                     record[field] = value
