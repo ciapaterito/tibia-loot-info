@@ -582,14 +582,30 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
           }
         }
       }
-      return {resistances:[...resistances.entries()].map(([element,damageTaken])=>({element,damageTaken})),attacks,source:'TibiaWiki'};
+      const fields={};
+      try {
+        const raw=await apiJson(F+'/api.php?action=parse&prop=wikitext&format=json&origin=*&redirects=1&page='+slug(name),12000,1);
+        const wt=raw?.parse?.wikitext?.['*']||'';
+        const params=new Map();
+        for(const m of wt.matchAll(/^\s*\|\s*([\w ]+)\s*=\s*([^\n]*)/gm))params.set(m[1].trim().toLowerCase().replace(/\s/g,''),m[2].trim());
+        for(const [key,aliases] of Object.entries({armor:['armor','armour'],mitigation:['mitigation'],speed:['speed'],maxdamage:['maxdmg','maxdamage'],kills:['bestiarykills','kills'],charm:['charm points','charmpoints','bestiarycharmpoints']})){
+          for(const a of aliases){const v=params.get(a.replace(/\s/g,''));if(v&&/^[\d.,%+\s-]+$/.test(v)){fields[key]=v;break}}
+        }
+        for(const element of CREATURE_ELEMENTS){
+          for(const key of [element,element+'dmg',element+'damage',element+'taken']){
+            const v=params.get(key.replace(/\s/g,''));if(v&&/^\d+(?:[.,]\d+)?%?$/.test(v)){resistances.set(element,Number(v.replace('%','').replace(',','.')));break}
+          }
+        }
+        if(!attacks.length){const v=params.get('abilities');if(v){const plain=v.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,'$2').replace(/\[\[|\]\]/g,'').replace(/<br\s*\/?\s*>/gi,';');for(const part of plain.split(';'))if(part.trim()&&!part.includes('{{'))attacks.push({ability:part.trim(),damage:'',element:'',area:''})}}
+      }catch(e){console.warn('Creature wikitext unavailable',e)}
+      return {fields,resistances:[...resistances.entries()].map(([element,damageTaken])=>({element,damageTaken})),attacks,source:'TibiaWiki'};
     }catch{return null}
   }
   function renderCreatureResistances(rows){
-    if(!Array.isArray(rows)||!rows.length)return'';
     const order=CREATURE_ELEMENTS;
-    const sorted=[...rows].sort((a,b)=>order.indexOf(a.element)-order.indexOf(b.element));
+    const sorted=order.map(element=>(rows||[]).find(r=>r.element===element)||{element,damageTaken:null});
     return '<div class="creatureCombatWrap"><table class="creatureCombatTable"><thead><tr><th>Żywioł</th><th>Przyjmowane obrażenia</th><th>Interpretacja</th></tr></thead><tbody>'+sorted.map(r=>{
+      if(r.damageTaken==null)return '<tr><td>'+esc(CREATURE_ELEMENT_LABELS[r.element]||r.element)+'</td><td>—</td><td>Brak danych</td></tr>';
       const v=Number(r.damageTaken),delta=v-100,cls=delta<0?'good':delta>0?'bad':'neutral';
       const meaning=delta<0?'odporność '+Math.abs(delta).toFixed(0)+'%':delta>0?'podatność +'+delta.toFixed(0)+'%':'neutralnie';
       return '<tr><td>'+esc(CREATURE_ELEMENT_LABELS[r.element]||r.element)+'</td><td>'+esc(String(v).replace('.',','))+'%</td><td class="'+cls+'">'+meaning+'</td></tr>';
@@ -609,7 +625,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       if(!entry)return '<div class="creatureDetailCard"><b>'+esc(m.name)+'</b><div class="mini">Dane szczegółowe nie zostały jeszcze pobrane.</div></div>';
       if(entry.status==='loading')return '<div class="creatureDetailCard"><b>'+esc(m.name)+'</b><div class="mini">Pobieram szczegóły z TibiaData…</div></div>';
       if(entry.status==='error')return '<div class="creatureDetailCard"><b>'+esc(m.name)+'</b><div class="status warn">Nie udało się pobrać szczegółów: '+esc(entry.error||'błąd API')+'</div></div>';
-      const c=entry.data||{},combat=entry.wiki||{},stats=[['HP',c.hitpoints],['Experience',c.experience_points],['Loot',Array.isArray(c.loot_list)?c.loot_list.length:null]];
+      const c=entry.data||{},combat=entry.wiki||{},stats=[['HP',c.hitpoints],['Experience',c.experience_points],...Object.entries({armor:'Armor',mitigation:'Mitigation',speed:'Speed',maxdamage:'Max DMG (szac.)',kills:'Bestiary kills',charm:'Charm Points'}).map(([k,label])=>[label,combat.fields?.[k]])];
       if(c.be_summoned===true&&Number(c.summoned_mana)>0)stats.push(['Mana summon',c.summoned_mana]);
       if(c.be_convinced===true&&Number(c.convinced_mana)>0)stats.push(['Mana convince',c.convinced_mana]);
       const abilities=[['Summon',c.be_summoned],['Convince',c.be_convinced],['Paralyze',c.be_paralysed],['Widzenie niewidzialnych',c.see_invisible],['Lootable',c.is_lootable]];
@@ -618,7 +634,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const resistanceHtml=renderCreatureResistances(combat.resistances);
       const attackHtml=renderCreatureAttacks(combat.attacks);
       const combatNote=(!resistanceHtml||!combat.attacks?.length)?'<div class="creatureDataNote">TibiaData v5 nie udostępnia procentowych odporności ani tabeli ataków. Rozszerzone dane bojowe są pobierane osobno z TibiaWiki; brak sekcji oznacza, że wiki nie zwróciła jej dla tej strony.</div>':'';
-      return '<div class="creatureDetailCard"><div class="creatureDetailHead">'+(validImg(c.image_url)?'<img src="'+esc(c.image_url)+'" alt="">':'')+'<div><div class="creatureDetailName">'+esc(c.name||m.name)+'</div><div class="creatureDetailMeta">'+esc(c.race||'')+' • TibiaData '+esc(entry.version||API_VERSION)+'</div></div></div><div class="creatureStatGrid">'+stats.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='' ).map(x=>'<div class="creatureStat"><b>'+esc(nf.format(x[1]))+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>'+(c.description?'<div class="creatureText">'+esc(c.description)+'</div>':'')+(c.behaviour?'<div class="creaturePillGroup"><b>Zachowanie</b><div class="creatureText">'+esc(c.behaviour)+'</div></div>':'')+(abilityHtml?'<div class="creaturePillGroup"><b>Możliwości</b><div class="toolPills">'+abilityHtml+'</div></div>':'')+(resistanceHtml?'<div class="creaturePillGroup"><b>Odporności i podatności na żywioły</b>'+resistanceHtml+'</div>':'')+(attackHtml?'<div class="creaturePillGroup"><b>Ataki i zdolności (z czego bije)</b>'+attackHtml+'</div>':'')+fallbackCombat+(combatNote?combatNote:'')+'<div class="creatureSource"><span class="mini">Dane bojowe: '+(combat.source?'TibiaWiki':'brak')+'</span><a class="sourceLink" href="'+wiki(m.name)+'" target="_blank" rel="noopener noreferrer">Otwórz stronę stworzenia ↗</a></div></div>';
+      return '<div class="creatureDetailCard"><div class="creatureDetailHead">'+(validImg(c.image_url)?'<img src="'+esc(c.image_url)+'" alt="">':'')+'<div><div class="creatureDetailName">'+esc(c.name||m.name)+'</div><div class="creatureDetailMeta">'+esc(c.race||'')+' • TibiaData '+esc(entry.version||API_VERSION)+'</div></div></div><div class="creatureStatGrid">'+stats.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='' ).map(x=>'<div class="creatureStat"><b>'+esc(typeof x[1]==='number'?nf.format(x[1]):String(x[1]))+'</b><span>'+esc(x[0])+'</span></div>').join('')+'</div>'+(abilityHtml?'<div class="creaturePillGroup"><b>Możliwości</b><div class="toolPills">'+abilityHtml+'</div></div>':'')+(resistanceHtml?'<div class="creaturePillGroup"><b>Odporności i podatności na żywioły</b>'+resistanceHtml+'</div>':'')+(attackHtml?'<div class="creaturePillGroup"><b>Ataki i zdolności (z czego bije)</b>'+attackHtml+'</div>':'')+fallbackCombat+(combatNote?combatNote:'')+'<div class="creatureSource"><span class="mini">Dane bojowe: '+(combat.source?'TibiaWiki':'brak')+'</span><a class="sourceLink" href="'+wiki(m.name)+'" target="_blank" rel="noopener noreferrer">Otwórz stronę stworzenia ↗</a></div></div>';
     }).join('')+'</div>';
   }
   async function loadCreatureDetail(name){
