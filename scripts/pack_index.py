@@ -24,6 +24,16 @@ def pack(e):
 if __name__ == "__main__":
     raw = (DATA / ("stash-full.json" if "--extended" in sys.argv else "stash-index.json")).read_bytes()
     index = json.loads(raw)
+    # Catalog updates can add sprites between full index builds.
+    if "--extended" not in sys.argv:
+        items = json.loads((DATA / "items.json").read_text(encoding="utf8"))["items"]
+        names = {e["n"] for e in index["entries"]}
+        if any(name not in names and item.get("i") and (DATA / item["i"]).is_file()
+               for name, item in items.items()):
+            import subprocess
+            subprocess.run([sys.executable, str(Path(__file__).with_name("build_stash_index.py"))], check=True)
+            raw = (DATA / "stash-index.json").read_bytes()
+            index = json.loads(raw)
     packed = dict(
         version=2, missing=index["missing"], entries=list(map(pack, index["entries"]))
     )
