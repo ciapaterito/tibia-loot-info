@@ -26,7 +26,7 @@ function detectSlots(data, width, height) {
     });
     if(linked.length>best.length){best=linked;scale=factor}
   }
-  if(best.length<2)return {slots:[]};
+
   // At 75% nearest-neighbour scaling can erase a one-pixel vertical border.
   // Extend an established row only where a full horizontal stroke remains.
   if(scale===.75){
@@ -64,8 +64,26 @@ function detectSlots(data, width, height) {
     if(xs.size>=3&&ys.size>=2)groups.push(group);
   }
   groups.sort((a,b)=>b.length-a.length);
-  if(!groups.length)return {slots:[]};
-  best=groups[0].sort((a,b)=>a.y-b.y||a.x-b.x);
+  if(!groups.length){
+    best=compressedGrid(data,width,height);
+    if(!best.length)return {slots:[]};
+    scale=.8;
+  }else{
+    best=groups[0].sort((a,b)=>a.y-b.y||a.x-b.x);
+    if(scale===1&&best.length>=12){
+      const rows=new Map(),cols=new Map();
+      for(const {x,y} of best){
+        rows.set(y,(rows.get(y)||0)+1);cols.set(x,(cols.get(x)||0)+1);
+      }
+      for(const [x,n] of cols)for(const [y,m] of rows){
+        if(n<2||m<3||byPos.has(y*width+x))continue;
+        let hits=0;
+        for(let i=0;i<34;i++)hits+=dark[y*width+x+i]+dark[(y+i)*width+x];
+        if(hits>=58)best.push({x,y});
+      }
+      best.sort((a,b)=>a.y-b.y||a.x-b.x);
+    }
+  }
   // Isolate each crop so OCR never reads a neighbouring slot or wraps across rows.
   const W=48, d=new Uint8ClampedArray(W*36*4*best.length), slots=[];
   // Recover the pixel phase when the entire screenshot was resized.
@@ -101,4 +119,53 @@ function detectSlots(data, width, height) {
     }
   });
   return {slots,d,W,scale,warps};
+}
+
+// Lossy 80% screenshots lose the single-pixel corners. Require a periodic
+// lattice on both axes and validate each complete band independently.
+function compressedGrid(data,w,h){
+  const pitch=37*.8;
+  function axis(horizontal,lo,hi){
+    const length=horizontal?w:h;
+    const profile=new Float32Array(length);
+    for(let i=0;i<length;i++){
+      for(let j=lo;j<hi;j++){
+        const p=4*(horizontal?j*w+i:i*w+j);
+        profile[i]+=(data[p]+data[p+1]+data[p+2])/3;
+      }
+      profile[i]/=hi-lo;
+    }
+    const edge=i=>Math.min(75-profile[i],(profile[i-1]+profile[i+1])/2-profile[i]);
+    let best=[],max=0;
+    for(let i=2;i<length-5*pitch;i++){
+      if(edge(i)<15)continue;
+      for(let phase=-2;phase<=2;phase++){
+        let marks=[],sum=0;
+        for(let k=0;;k++){
+          const x=i+Math.round(k*pitch+phase/5);
+          if(x+29>length)break;
+          const score=edge(x);
+          marks.push(x);
+          if(marks.length>=3&&Math.max(...marks.slice(-3).map(edge))<12)break;
+          sum+=Math.max(-18,Math.min(40,score));
+          if(score>10&&marks.length>=6&&sum>max&&sum>marks.length*12){
+            best=marks.slice();max=sum;
+          }
+        }
+      }
+    }
+    return best;
+  }
+  let xs=axis(true,Math.floor(h*.42),Math.ceil(h*.58));
+  if(!xs.length)return [];
+  const ys=axis(false,xs[0],xs.at(-1)+29);
+  if(!ys.length)return [];
+  xs=axis(true,ys[0],ys.at(-1));
+  if(!xs.length)return [];
+  const full=ys.filter(y=>{
+    const edges=axis(true,y+17,y+28);
+    return edges.filter(x=>xs.some(v=>Math.abs(v-x)<=1)).length>=xs.length*.6;
+  });
+  if(full.length<5)return [];
+  return full.flatMap(y=>xs.map(x=>({x,y})));
 }
