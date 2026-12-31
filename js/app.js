@@ -811,7 +811,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       }
       STASH_CLOUD.templates=approvedTemplates(Array.isArray(data)?data:[],stashFeatureDecode);
       STASH_CLOUD.lastLoad=Date.now();STASH_CLOUD.error='';refreshLearnCache();
-      stashCloudStatus('Wspólna baza: połączono • '+STASH_CLOUD.templates.length+' zatwierdzonych wzorców online. Poprawki są wysyłane do kolejki zatwierdzania.','ok');
+      stashCloudStatus('Wspólna baza: połączono • '+STASH_CLOUD.templates.length+' zatwierdzonych wzorców online. Twoje poprawki działają od razu w tej przeglądarce. Moderacja dotyczy wspólnej bazy.','ok');
       return STASH_CLOUD.templates.length;
     })();
     try{return await STASH_CLOUD.loadP}catch(e){STASH_CLOUD.error=String(e?.message||e);throw e}
@@ -819,6 +819,51 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   }
 
   // Each manual correction stores both a number-masked 32x32 image and the complete 32x32 tile.
+  // Manual counts belong to the exact pixels, never to an item name.
+  const correctionKey=LKEY+':manual1';
+  let corrections=new Map();
+  try{corrections=new Map(JSON.parse(localStorage.getItem(correctionKey)||'[]'))}catch{}
+  async function tileKey(px){
+    if(!globalThis.crypto?.subtle)return stashBytesEncode(px);
+    return stashBytesEncode(new Uint8Array(await crypto.subtle.digest('SHA-256',px)));
+  }
+  function rememberTile(r,field,value){
+    if(!r.tile)return;
+    const entry={...corrections.get(r.tile),[field]:value};
+    corrections.delete(r.tile);
+    corrections.set(r.tile,entry);
+    while(corrections.size>3000)corrections.delete(corrections.keys().next().value);
+    try{localStorage.setItem(correctionKey,JSON.stringify([...corrections]))}
+    catch{stashCloudStatus('Brak miejsca na zapis poprawki. Działa tylko w tej karcie.','warn')}
+  }
+  // Match the counter-free part of a sprite, ignoring the coloured frame.
+  // Subtract a fixed background sample so changing digits cannot bias the median.
+  function spriteCore(f){
+    if(f?.size!==32)return '';
+    const bytes=[],rgb=f.rgb;
+    let detail=0;
+    for(let y=3;y<18;y++)for(let x=3;x<29;x++){
+      const i=32*y+x;
+      if(!stashFeatureValid(f,i))return '';
+      let delta=0;
+      for(let c=0;c<3;c++){
+        const d=rgb[i*3+c]-rgb[99*3+c];
+        bytes.push(d+255);delta+=Math.abs(d);
+      }
+      if(delta>65)detail++;
+    }
+    return detail>=12?String.fromCharCode(...bytes):'';
+  }
+  const knownCores=new Map();
+  function indexCores(){
+    knownCores.clear();
+    for(const e of LEARN_CACHE){
+      const key=spriteCore(e.feature);
+      if(!key)continue;
+      if(!knownCores.has(key))knownCores.set(key,e.n);
+      else if(stashNameKey(knownCores.get(key)||'')!==stashNameKey(e.n))knownCores.set(key,null);
+    }
+  }
   let LEARN_CACHE=[];
   function stashFeatureQuick(feature){
     if(!feature||feature.size!==32)return null;const out=new Int16Array(8*8*4),valid=new Uint8Array(64);
@@ -835,6 +880,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   function refreshLearnCache(){
     LEARN_CACHE=[...LEARN.map(e=>{const feature=stashFeatureDecode(e.data);if(!feature)return null;return{n:e.n,feature,quick:stashFeatureQuick(feature),at:e.at||0,shared:false}}),
       ...STASH_CLOUD.templates.map(e=>{const feature=stashFeatureDecode(e.feature_data);if(!feature)return null;return{n:e.item_name,feature,quick:stashFeatureQuick(feature),at:0,shared:true}})].filter(Boolean);
+    indexCores();
   }
   refreshLearnCache();
   function stashFind(maskedText,fullText,quantity){
@@ -869,6 +915,7 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
   }
   function stashLearn(r){
     if(!r?.item||!r.learnTemplate||!r.learnTemplateFull)return false;
+    rememberTile(r,'name',r.item);
     const q=Math.max(1,Number(r.count)||1),samples=[{data:stashFeatureSetMetadata(r.learnTemplate,q,0),mode:0},{data:stashFeatureSetMetadata(r.learnTemplateFull,q,1),mode:1}],itemKey=stashNameKey(r.item);
     for(const sample of samples){
       const feature=stashFeatureDecode(sample.data);if(!feature||feature.size!==32)continue;
@@ -888,14 +935,20 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const masked=a.filter(e=>stashFeatureDecode(e.data)?.mode===0).sort((x,y)=>(y.at||0)-(x.at||0)).slice(0,8);
       const full=a.filter(e=>stashFeatureDecode(e.data)?.mode===1).sort((x,y)=>(y.at||0)-(x.at||0)).slice(0,10);
       return [...masked,...full];
-    }).slice(-1600);
+    }).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,1600);
     refreshLearnCache();
     try{
-      localStorage.setItem(LKEY,JSON.stringify(LEARN));
+      // Preserve recent corrections when the browser quota is reached.
+      let keep=LEARN.length;
+      for(;;){
+        try{localStorage.setItem(LKEY,JSON.stringify(LEARN.slice(0,keep)));break}
+        catch(error){if(error.name!=='QuotaExceededError'||keep<=8)throw error;keep=Math.floor(keep*.85)}
+      }
+      if(keep<LEARN.length)stashCloudStatus('Mało miejsca. Zachowano '+keep+' najnowszych wzorców lokalnych.','warn');
       stashSubmitCorrection(r,samples[0].data,0).catch(()=>{});
       stashSubmitCorrection(r,samples[1].data,1).catch(()=>{});
       return true;
-    }catch{return false}
+    }catch{stashCloudStatus("Nie udało się zapisać wzorca lokalnie.","warn");return false}
   }
   function stashMergeCandidates(visual,learned){
     const out=[],seen=new Set();
@@ -1235,7 +1288,8 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       for(let y=0;y<36;y++)for(let x=0;x<36;x++){const p=((y0+y)*W+x0+x)*4,q=(y*36+x)*3;px[q]=d[p];px[q+1]=d[p+1];px[q+2]=d[p+2]}
       for(let y=0;y<32;y++)for(let x=0;x<32;x++){const p=((sy+y)*W+sx+x)*4,o=(y*32+x)*4;im.data[o]=d[p];im.data[o+1]=d[p+1];im.data[o+2]=d[p+2];im.data[o+3]=255}
       stashApplyDigitMask(rd,mask);
-      const digits=rd.s.replace(/,/g,''),num=/^\d+$/.test(digits)?parseInt(digits,10):null,qty=num==null?1:num;
+      const tile=await tileKey(px),manual=corrections.get(tile);
+      const digits=rd.s.replace(/,/g,''),num=/^\d+$/.test(digits)?parseInt(digits,10):null,qty=manual?.count??num??1;
       const learnTemplate=stashFeatureEncode(px,mask,qty,0),fullMask=new Uint8Array(36*36),learnTemplateFull=stashFeatureEncode(px,fullMask,qty,1);
       const learned=stashFind(learnTemplate,learnTemplateFull,qty),visual=await lib.match(px,mask),mt=stashMergeCandidates(visual,learned),hasNum=rd.s.length>0;
       if(visual.searchMode==='expanded')expandedMatches++;else if(visual.searchMode==='full')fullMatches++;
@@ -1244,43 +1298,34 @@ async function canonItem(name){const n=String(name).trim(),hit=[...itemCatalog,.
       const learnedStrong=!!(learnBest&&learnedGap>=5&&((learnBest.score<=2)||(learnBest.score<=8&&(learnBest.samples||1)>=2)));
       const visualGap=visualSecond?visualSecond.score-visualBest.score:999;
       const visualStrong=!!(visualBest&&visualBest.score<=24&&visualGap>=12);
-      const chosen=learnedStrong&&learnBest.score<=2?learnBest:visualStrong?visualBest:learnedStrong?learnBest:null,good=!!chosen,best=chosen||mt.candidates?.[0]||null;
+      const known=manual?.name||knownCores.get(spriteCore(stashFeatureDecode(learnTemplate)));
+      const chosen=known?{n:known,score:0}:learnedStrong&&learnBest.score<=2?learnBest:visualStrong?visualBest:learnedStrong?learnBest:null,good=!!chosen,best=chosen||mt.candidates?.[0]||null;
       if(!hasNum&&!(best&&best.score<=55)){skipped++;continue}
       tx.putImageData(im,0,0);
-      const flags=[];if(num!=null&&(rd.bad||scale<1))flags.push('potwierdź ilość');if(!good)flags.push((mt.candidates||[]).some(x=>x.score<=85)?'potwierdź item':'nierozpoznany item');if(num==null)flags.push(hasNum?'nieczytelna liczba (odczyt: '+rd.s+')':'brak liczby');
+      const flags=[];if(manual?.count==null&&num!=null&&(rd.bad||scale<1))flags.push('potwierdź ilość');if(!good)flags.push((mt.candidates||[]).some(x=>x.score<=85)?'potwierdź item':'nierozpoznany item');if(manual?.count==null&&num==null)flags.push(hasNum?'nieczytelna liczba (odczyt: '+rd.s+')':'brak liczby');
       if(good)ok++;else low++;
-      STASH.rows.push({id,learnTemplate,learnTemplateFull,thumb:tc.toDataURL(),item:good?chosen.n:'',count:qty,flags,score:chosen?.score??best?.score??mt.score,candidates:(mt.candidates||[]).filter(x=>x.score<=85).slice(0,6)});
+      STASH.rows.push({id,tile,learnTemplate,learnTemplateFull,thumb:tc.toDataURL(),item:good?chosen.n:'',count:qty,flags,score:chosen?.score??best?.score??mt.score,candidates:(mt.candidates||[]).filter(x=>x.score<=85).slice(0,6)});
     }
-    stashAlphabeticalHints(STASH.rows.slice(startRow));
     msg.textContent=(file.name||'screen')+': wykryto '+slots.length+' slotów, baza ikon: '+iconNames+' itemów, pewnie rozpoznano '+ok+(low?', '+low+' itemów do potwierdzenia':'')+(skipped?', puste: '+skipped:'')+'. Dodatkowe przeszukanie: '+expandedMatches+' rozszerzonych, '+fullMatches+' pełnych. Liczby bez ostrzeżeń, jeśli odczytano pełną wartość.';
     stashDraw();stashCalc()}
-  function stashAlphabeticalHints(rows){
-    const anchors=rows.filter(r=>r.item).map(r=>stashNameKey(r.item));
-    if(anchors.length<5)return;
-    const ordered=anchors.every((n,i)=>!i||anchors[i-1].localeCompare(n,'en')<=0);
-    if(!ordered)return;
-    let left=null;
-    for(let i=0;i<rows.length;i++){
-      const r=rows[i];if(r.item){left=stashNameKey(r.item);continue;}
-      const rightRow=rows.slice(i+1).find(x=>x.item);if(!left||!rightRow)continue;
-      const right=stashNameKey(rightRow.item),fits=c=>stashNameKey(c.n).localeCompare(left,'en')>=0&&stashNameKey(c.n).localeCompare(right,'en')<=0;
-      r.candidates=(r.candidates||[]).map((c,j)=>({c,j})).sort((a,b)=>Number(fits(b.c))-Number(fits(a.c))||a.j-b.j).map(x=>x.c);
-    }
-  }
+
   let stashOnlyPending=false;
   function stashDraw(){
     const el=document.getElementById('stashRows');
     if(!STASH.rows.length){el.innerHTML='';return}
     const pending=STASH.rows.filter(r=>r.flags.length||!r.item).length;
     const ord=STASH.rows.map((r,i)=>i).filter(i=>!stashOnlyPending||STASH.rows[i].flags.length||!STASH.rows[i].item).sort((a,b)=>(STASH.rows[b].flags.length>0)-(STASH.rows[a].flags.length>0)||a-b);
-    el.innerHTML='<div class="stashSummary"><span>Sloty <b>'+STASH.rows.length+'</b></span><span>Gotowe <b>'+(STASH.rows.length-pending)+'</b></span><span>Do sprawdzenia <b>'+pending+'</b></span><label><input type="checkbox" id="stashPending" '+(stashOnlyPending?'checked':'')+'> Tylko do sprawdzenia</label></div><div class="stashLearningNote">Wzorce lokalne: <b>'+LEARN.length+'</b>. Zatwierdzone wzorce wspólne: <b>'+STASH_CLOUD.templates.length+'</b>. Indeks grafik jest zapisywany w pamięci przeglądarki, a rozpoznawanie używa szybkiego filtra przed dokładnym porównaniem pikseli.</div><div class="stashWrapT"><table class="stashTbl"><thead><tr><th></th><th>Item</th><th>Ilość</th><th></th><th></th></tr></thead><tbody>'+ord.map(i=>{const r=STASH.rows[i],alts=(r.candidates||[]).filter(c=>c.n&&c.n!==r.item).slice(0,5);return'<tr'+(r.flags.length?' class="warn"':'')+'><td><img src="'+r.thumb+'" alt=""></td><td><input class="nm" list="stashItems" data-i="'+i+'" value="'+esc(r.item)+'" placeholder="wybierz item…">'+(alts.length?'<div class="stashAlternatives">'+alts.map(c=>'<button type="button" class="stashAlternative" data-alt-row="'+i+'" data-alt-name="'+esc(c.n)+'" title="Dopasowanie: '+Number(c.score||0).toFixed(1)+'">'+esc(c.n)+'</button>').join('')+'</div>':'')+'</td><td><input class="ct" type="number" min="0" data-c="'+i+'" value="'+r.count+'"></td><td class="mini">'+esc(r.flags.join(', '))+'</td><td><button class="ghost x" data-x="'+i+'" title="Usuń">✕</button></td></tr>'}).join('')+'</tbody></table></div>';
+    el.innerHTML='<div class="stashSummary"><span>Sloty <b>'+STASH.rows.length+'</b></span><span>Gotowe <b>'+(STASH.rows.length-pending)+'</b></span><span>Do sprawdzenia <b>'+pending+'</b></span><label><input type="checkbox" id="stashPending" '+(stashOnlyPending?'checked':'')+'> Tylko do sprawdzenia</label></div><div class="stashLearningNote">Wzorce lokalne: <b>'+LEARN.length+'</b>. Zatwierdzone wzorce wspólne: <b>'+STASH_CLOUD.templates.length+'</b>. Indeks grafik jest zapisywany w pamięci przeglądarki, a rozpoznawanie używa szybkiego filtra przed dokładnym porównaniem pikseli.</div><div class="stashWrapT"><table class="stashTbl"><thead><tr><th></th><th>Item</th><th>Ilość</th><th></th><th></th></tr></thead><tbody>'+ord.map(i=>{const r=STASH.rows[i],alts=(r.candidates||[]).filter(c=>c.n&&c.n!==r.item).slice(0,5);return'<tr'+(r.flags.length?' class="warn"':'')+'><td><img src="'+r.thumb+'" alt=""></td><td><input class="nm" list="stashItems" data-i="'+i+'" value="'+esc(r.item)+'" placeholder="wybierz item…">'+(alts.length?'<div class="stashAlternatives">'+alts.map(c=>'<button type="button" class="stashAlternative" data-alt-row="'+i+'" data-alt-name="'+esc(c.n)+'" title="Dopasowanie: '+Number(c.score||0).toFixed(1)+'">'+esc(c.n)+'</button>').join('')+'</div>':'')+'</td><td><input class="ct" type="number" min="0" data-c="'+i+'" value="'+r.count+'"></td><td class="mini">'+esc(r.flags.join(', '))+(r.flags.some(f=>/liczb|ilość/i.test(f))?'<button type="button" class="stashAlternative" data-confirm-count="'+i+'">Ilość OK</button>':'')+'</td><td><button class="ghost x" data-x="'+i+'" title="Usuń">✕</button></td></tr>'}).join('')+'</tbody></table></div>';
     el.querySelector('#stashPending').addEventListener('change',e=>{stashOnlyPending=e.target.checked;stashDraw()});
     el.querySelectorAll('[data-i]').forEach(i=>{
       i.addEventListener('input',()=>{const v=i.value.trim();if(v.length<2)return;clearTimeout(stashSearchT);stashSearchT=setTimeout(()=>searchRemoteItems(v),300)});
       i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.i],v=i.value.trim(),all=[...LOCAL.items.keys(),...itemCatalog,...remoteItems],hit=all.find(n=>n.toLowerCase()===v.toLowerCase());r.item=hit||v;r.flags=r.flags.filter(f=>!/item/.test(f));if(hit||!v){stashLearn(r);setTimeout(()=>{stashDraw();stashCalc()},0)}else canonItem(v).then(c=>{r.item=c;stashLearn(r);stashDraw();stashCalc()})});
     });
     el.querySelectorAll('[data-alt-row]').forEach(b=>b.addEventListener('click',()=>{const r=STASH.rows[+b.dataset.altRow];r.item=b.dataset.altName;r.flags=r.flags.filter(f=>!/item/i.test(f));stashLearn(r);stashDraw();stashCalc()}));
-    el.querySelectorAll('[data-c]').forEach(i=>i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.c];r.count=Math.max(0,parseInt(i.value,10)||0);r.learnTemplate=stashFeatureSetMetadata(r.learnTemplate,r.count,0);r.learnTemplateFull=stashFeatureSetMetadata(r.learnTemplateFull,r.count,1);r.flags=r.flags.filter(f=>!/liczb/.test(f));setTimeout(()=>{stashDraw();stashCalc()},0)}));
+    el.querySelectorAll('[data-confirm-count]').forEach(b=>b.addEventListener('click',()=>{
+      b.closest('tr').querySelector('[data-c]').dispatchEvent(new Event('change'));
+    }));
+    el.querySelectorAll('[data-c]').forEach(i=>i.addEventListener('change',()=>{const r=STASH.rows[i.dataset.c];r.count=Math.max(0,parseInt(i.value,10)||0);r.learnTemplate=stashFeatureSetMetadata(r.learnTemplate,r.count,0);r.learnTemplateFull=stashFeatureSetMetadata(r.learnTemplateFull,r.count,1);if(r.count>0)rememberTile(r,'count',r.count);r.flags=r.flags.filter(f=>!/liczb|ilość/i.test(f));setTimeout(()=>{stashDraw();stashCalc()},0)}));
     el.querySelectorAll('[data-x]').forEach(b=>b.addEventListener('click',()=>{STASH.rows.splice(+b.dataset.x,1);stashDraw();stashCalc()}))}
   let stashSeq=0,stashSearchT=null;
   async function stashCalc(){
